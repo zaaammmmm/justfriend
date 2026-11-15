@@ -29,10 +29,7 @@ export function initEditorialPanels(lenis: Lenis | null): () => void {
 
   // Disabled: keep the user in control of scrolling. The page should not auto-jump to
   // section starts or the next panel while idle.
-  const refresh = () => ScrollTrigger.refresh();
-  window.addEventListener('resize', refresh);
   return () => {
-    window.removeEventListener('resize', refresh);
     pins.forEach((trigger) => trigger.kill());
   };
 }

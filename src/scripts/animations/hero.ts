@@ -25,8 +25,8 @@ export function playHeroIntro(): void {
     });
     timeline.to(heroPhoto, {
       opacity: 1,
-      scale: 1,
-      filter: 'blur(0px) saturate(1)',
+      scale: 1.06, // sama dengan CSS: overscan agar parallax tidak membuka tepi kosong
+      filter: 'blur(0px) saturate(0.55)', // sama dengan CSS agar tidak melompat setelah intro
       duration: 1.5,
     }, 0);
   }
@@ -51,11 +51,13 @@ export function playHeroIntro(): void {
   }
 
   if (polaroids.length) {
+    // Pertahankan kemiringan dari CSS (--rot); sebelumnya intro berakhir di rotate: 0.
+    const baseRot = (el: Element) => Number.parseFloat(getComputedStyle(el).getPropertyValue('--rot')) || 0;
     gsap.set(polaroids, {
       opacity: 0,
       y: 64,
       x: 18,
-      rotate: 6,
+      rotation: (_i: number, el: Element) => baseRot(el) + 6,
       scale: 0.9,
       filter: 'blur(8px)',
     });
@@ -63,7 +65,7 @@ export function playHeroIntro(): void {
       opacity: 1,
       y: 0,
       x: 0,
-      rotate: 0,
+      rotation: (_i: number, el: Element) => baseRot(el),
       scale: 1,
       filter: 'blur(0px)',
       duration: 1.2,
@@ -139,12 +141,24 @@ export async function initHeroInteractions(): Promise<() => void> {
     const [{ Draggable }, { InertiaPlugin }] = await Promise.all([import('gsap/Draggable'), import('gsap/InertiaPlugin')]);
     if (!motionAllowed()) return () => cleanups.forEach((cleanup) => cleanup());
     gsap.registerPlugin(Draggable, InertiaPlugin);
+    // Batas drag dihitung dari posisi diam elemen + kelonggaran. Dengan `bounds: stage`, Draggable
+    // langsung "menjepit" elemen yang kotak miringnya sedikit keluar stage (terutama baris atas di
+    // mobile): foto bergeser ~30px terhadap bingkainya dan keterangan jatuh di luar kartu.
+    const limits = (el: HTMLElement) => {
+      const slack = 40;
+      const s = stage.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const x = Number(gsap.getProperty(el, 'x')) || 0;
+      const y = Number(gsap.getProperty(el, 'y')) || 0;
+      return { minX: x + s.left - r.left - slack, maxX: x + s.right - r.right + slack, minY: y + s.top - r.top - slack, maxY: y + s.bottom - r.bottom + slack };
+    };
     const draggables = wrappers.map((wrapper) => {
       const target = wrapper.querySelector<HTMLElement>('[data-draggable]');
       if (!target) return null;
       const instance = Draggable.create(target, {
-        type: 'x,y', bounds: stage, inertia: true, zIndexBoost: false,
+        type: 'x,y', bounds: limits(target), inertia: true, zIndexBoost: false,
         onPress() {
+          instance.applyBounds(limits(target));
           gsap.set(wrapper, { zIndex: 20 });
           gsap.to(target, { scale: 1.04, duration: 0.2, ease: 'signature' });
         },
@@ -161,7 +175,7 @@ export async function initHeroInteractions(): Promise<() => void> {
         const direction = directions[event.key];
         if (!direction) return;
         event.preventDefault();
-        gsap.to(target, { x: `+=${direction[0]}`, y: `+=${direction[1]}`, duration: 0.25, ease: 'signature', onComplete: () => instance.applyBounds(stage) });
+        gsap.to(target, { x: `+=${direction[0]}`, y: `+=${direction[1]}`, duration: 0.25, ease: 'signature', onComplete: () => instance.applyBounds(limits(target)) });
       };
       target.addEventListener('keydown', onKeyDown);
       return { kill: () => { target.removeEventListener('keydown', onKeyDown); instance.kill(); gsap.killTweensOf([target, wrapper]); } };

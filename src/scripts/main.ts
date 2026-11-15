@@ -1,3 +1,4 @@
+import 'lenis/dist/lenis.css';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { initSmoothScroll, type SmoothScrollHandle } from './smooth-scroll';
@@ -16,8 +17,11 @@ import { initProgressFallback } from './fallbacks';
 import { initEditorialPanels } from './animations/editorial-panels';
 import { initImageSequenceSection } from './animations/image-sequence';
 import { initAmbientVideos, stopAllVideos } from './video';
+import { orderTriggers, scheduleRefresh } from './trigger-order';
 
 gsap.registerPlugin(ScrollTrigger);
+// Toolbar browser mobile menciut/muncul tidak boleh memicu refresh + rebuild pin saat scroll.
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 const cleanups: Array<() => void> = [];
 let smooth: SmoothScrollHandle | null = null;
@@ -25,7 +29,7 @@ let motionInitialized = false;
 
 function addAsyncCleanup(promise: Promise<() => void>): void {
   void promise.then((cleanup) => {
-    if (motionAllowed() && motionInitialized) cleanups.push(cleanup);
+    if (motionAllowed() && motionInitialized) { cleanups.push(cleanup); scheduleRefresh(); }
     else cleanup();
   }).catch((error: unknown) => {
     console.warn('Animasi opsional tidak dapat diinisialisasi.', error);
@@ -60,10 +64,12 @@ function setupMotion(): void {
   addAsyncCleanup(initHeroInteractions());
   addAsyncCleanup(initMembers());
   addAsyncCleanup(initRevealText());
+  // Urutkan trigger sesuai letaknya di halaman, lalu satu refresh terjadwal (debounce).
+  orderTriggers();
   const refreshController = new AbortController();
-  window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true, signal: refreshController.signal });
+  window.addEventListener('load', () => scheduleRefresh(), { once: true, signal: refreshController.signal });
   document.querySelectorAll<HTMLImageElement>('img').forEach((image) => {
-    image.addEventListener('load', () => ScrollTrigger.refresh(), { once: true, signal: refreshController.signal });
+    if (!image.complete) image.addEventListener('load', () => scheduleRefresh(400), { once: true, signal: refreshController.signal });
   });
   cleanups.push(() => refreshController.abort());
 }

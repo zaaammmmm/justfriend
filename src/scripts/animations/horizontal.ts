@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import type Lenis from 'lenis';
 import * as THREE from 'three';
 import { motionAllowed } from '../motion';
+import { orderTriggers } from '../trigger-order';
 
 gsap.registerPlugin(ScrollTrigger, Flip);
 
@@ -199,8 +200,9 @@ export function initGalleryShaders(): () => void {
 
 export function initBentoGallery(): () => void {
   const gallery = document.querySelector<HTMLElement>('#gallery-scrubbed');
+  const wrap = gallery?.parentElement ?? null;
   const items = gallery ? [...gallery.querySelectorAll<HTMLElement>('.gallery__item')] : [];
-  if (!gallery || !items.length || !motionAllowed()) return () => undefined;
+  if (!gallery || !wrap || !items.length || !motionAllowed()) return () => undefined;
 
   let flipCtx: gsap.Context | null = null;
 
@@ -225,11 +227,14 @@ export function initBentoGallery(): () => void {
 
       const tl = gsap.timeline({
         scrollTrigger: {
-          trigger: gallery,
-          start: 'top center',
-          end: 'bottom center',
+          // Pin tepat saat wrapper setinggi layar menyentuh atas viewport (sebelumnya
+          // 'top center' => separuh layar kosong dan galeri terpotong di bawah).
+          trigger: wrap,
+          start: 'top top',
+          end: () => `+=${Math.round(window.innerHeight * 1.5)}`,
           scrub: true,
-          pin: gallery.parentElement ?? undefined,
+          pin: true,
+          anticipatePin: 1,
           invalidateOnRefresh: true,
         },
       });
@@ -239,14 +244,28 @@ export function initBentoGallery(): () => void {
         gsap.set(galleryItems, { clearProps: 'all' });
       };
     }, gallery);
+    // Dibangun ulang => trigger baru ada di akhir daftar; urutkan ulang agar pin di bawahnya benar.
+    orderTriggers();
   };
 
   build();
 
-  const handleResize = () => build();
+  // Hanya bangun ulang bila LEBAR berubah (perubahan tinggi akibat toolbar mobile diabaikan) dan debounce.
+  let lastWidth = window.innerWidth;
+  let timer = 0;
+  const handleResize = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      if (window.innerWidth === lastWidth) return;
+      lastWidth = window.innerWidth;
+      build();
+      ScrollTrigger.refresh();
+    }, 250);
+  };
   window.addEventListener('resize', handleResize);
 
   return () => {
+    window.clearTimeout(timer);
     window.removeEventListener('resize', handleResize);
     flipCtx?.revert();
     gallery.classList.remove('gallery--final');
