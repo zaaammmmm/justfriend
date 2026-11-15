@@ -3,93 +3,59 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
-type ImageSequenceConfig = {
-  urls: string[];
-  canvas: string | HTMLCanvasElement;
-  clear?: boolean;
-  scrollTrigger?: ScrollTrigger.Vars;
-  fps?: number;
-  paused?: boolean;
-  onUpdate?: (index: number, image: HTMLImageElement) => void;
-};
+const FRAMES = 12;
+const SRC = '/images/place-placeholder.jpg';
 
-export function imageSequence(config: ImageSequenceConfig): gsap.core.Tween {
-  const playhead = { frame: 0 };
-  const canvas = typeof config.canvas === 'string'
-    ? document.querySelector<HTMLCanvasElement>(config.canvas)
-    : config.canvas;
-
-  if (!canvas) {
-    return gsap.to(playhead, { frame: 0, paused: true });
-  }
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    return gsap.to(playhead, { frame: 0, paused: true });
-  }
-
-  let currentFrame = -1;
-
-  const updateImage = () => {
-    const frame = Math.round(playhead.frame);
-    if (frame === currentFrame) return;
-
-    const image = images[Math.min(frame, images.length - 1)] ?? images[0];
-    if (!image || !image.complete) return;
-
-    const progress = images.length > 1 ? frame / (images.length - 1) : 0;
-    const drawWidth = canvas.width * (1.08 + progress * 0.18);
-    const drawHeight = canvas.height * (1.08 + progress * 0.18);
-    const offsetX = (canvas.width - drawWidth) / 2;
-    const offsetY = (canvas.height - drawHeight) / 2 - progress * 26;
-
-    config.clear && ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.filter = `contrast(${1.08 + progress * 0.18}) saturate(${1.12 + progress * 0.2}) brightness(${1.03 + progress * 0.08})`;
-    ctx.drawImage(image, offsetX, offsetY, drawWidth, drawHeight);
-    ctx.filter = 'none';
-
-    currentFrame = frame;
-    config.onUpdate?.(frame, image);
-  };
-
-  const images = config.urls.map((url, index) => {
-    const image = new Image();
-    image.src = url;
-    if (index === 0) image.onload = updateImage;
-    return image;
-  });
-
-  return gsap.to(playhead, {
-    frame: images.length - 1,
-    ease: 'none',
-    duration: images.length / (config.fps || 30),
-    paused: !!config.paused,
-    onUpdate: updateImage,
-    scrollTrigger: config.scrollTrigger,
-  });
-}
-
+/**
+ * Zoom bertahap di canvas. Dulu: 12 objek Image dengan URL ?frame=N (12 unduhan untuk
+ * satu file yang sama, semuanya di awal halaman) + ctx.filter dihitung ulang tiap frame.
+ * Sekarang: satu gambar, dimuat saat section mendekati layar, filter statis di CSS,
+ * dan hanya menggambar ulang saat nomor frame berubah.
+ */
 export function initImageSequenceSection(): () => void {
   const section = document.querySelector<HTMLElement>('#image-sequence-section');
   const canvas = document.querySelector<HTMLCanvasElement>('#image-sequence');
+  const ctx = canvas?.getContext('2d');
+  if (!section || !canvas || !ctx) return () => undefined;
 
-  if (!section || !canvas) return () => undefined;
+  const image = new Image();
+  image.decoding = 'async';
+  let loaded = false;
+  let currentFrame = -1;
+  const playhead = { frame: 0 };
 
-  const urls = Array.from({ length: 12 }, (_, index) => `/images/place-placeholder.jpg?frame=${index}`);
-  const tween = imageSequence({
-    urls,
-    canvas,
-    clear: true,
-    scrollTrigger: {
-      trigger: section,
-      start: 'top bottom',
-      end: 'bottom top',
-      scrub: 1.2,
-      invalidateOnRefresh: true,
-    },
+  const draw = () => {
+    if (!loaded) return;
+    const frame = Math.round(playhead.frame);
+    if (frame === currentFrame) return;
+    currentFrame = frame;
+    const progress = frame / (FRAMES - 1);
+    const zoom = 1.08 + progress * 0.18;
+    const w = canvas.width * zoom;
+    const h = canvas.height * zoom;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) / 2 - progress * 26, w, h);
+  };
+
+  const load = () => {
+    if (image.src) return;
+    image.onload = () => { loaded = true; draw(); };
+    image.src = SRC;
+  };
+  const observer = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting)) { load(); observer.disconnect(); }
+  }, { rootMargin: '800px 0px' });
+  observer.observe(section);
+
+  const tween = gsap.to(playhead, {
+    frame: FRAMES - 1,
+    ease: 'none',
+    onUpdate: draw,
+    scrollTrigger: { trigger: section, start: 'top bottom', end: 'bottom top', scrub: 1.2, invalidateOnRefresh: true },
   });
 
   return () => {
+    observer.disconnect();
     tween.scrollTrigger?.kill();
     tween.kill();
   };

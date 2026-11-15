@@ -12,18 +12,19 @@ type Point = { x: number; y: number };
  * path statis yang diregangkan. Path melengkung di antara titik tetapi SELALU melewati
  * setiap titik, sehingga titik menempel di garis pada ukuran layar berapa pun.
  */
-function layoutPath(container: HTMLElement, svg: SVGSVGElement, path: SVGPathElement, items: HTMLElement[]): Point[] {
+function layoutPath(container: HTMLElement, svg: SVGSVGElement, path: SVGPathElement, items: HTMLElement[]): { points: Point[]; d: string } {
   const box = container.getBoundingClientRect();
   const width = Math.max(1, Math.round(box.width));
   const height = Math.max(1, Math.round(box.height));
-  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  const viewBox = `0 0 ${width} ${height}`;
+  if (svg.getAttribute('viewBox') !== viewBox) svg.setAttribute('viewBox', viewBox);
   svg.setAttribute('preserveAspectRatio', 'none');
 
   const points: Point[] = items.map((item) => {
     const rect = (item.querySelector('.timeline-point') ?? item).getBoundingClientRect();
     return { x: rect.left + rect.width / 2 - box.left, y: rect.top + rect.height / 2 - box.top };
   });
-  if (!points.length) return points;
+  if (!points.length) return { points, d: '' };
 
   const amplitude = window.matchMedia('(max-width: 639px)').matches ? 7 : 64;
   let d = `M${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
@@ -36,21 +37,36 @@ function layoutPath(container: HTMLElement, svg: SVGSVGElement, path: SVGPathEle
   }
   const last = points[points.length - 1];
   d += ` L${last.x.toFixed(1)} ${Math.min(height, last.y + 60).toFixed(1)}`;
-  path.setAttribute('d', d);
+  if (path.getAttribute('d') !== d) path.setAttribute('d', d);
   path.setAttribute('pathLength', '1');
-  return points;
+  return { points, d };
 }
 
-function fractionFor(path: SVGPathElement, point: Point): number {
+/**
+ * getPointAtLength() mahal. Dulu dipanggil 601 kali PER ITEM pada SETIAP refresh ScrollTrigger
+ * (belasan detik di perangkat lambat). Sekarang path disampel sekali per bentuk, lalu titik
+ * terdekat dicari di JS murni.
+ */
+const SAMPLES = 240;
+function samplePath(path: SVGPathElement): Point[] {
   const length = path.getTotalLength();
-  if (!length) return 0;
-  const samples = 600;
+  if (!length) return [];
+  const table: Point[] = new Array(SAMPLES + 1);
+  for (let i = 0; i <= SAMPLES; i += 1) {
+    const at = path.getPointAtLength((length * i) / SAMPLES);
+    table[i] = { x: at.x, y: at.y };
+  }
+  return table;
+}
+
+function fractionFor(table: Point[], point: Point): number {
   let best = Number.POSITIVE_INFINITY;
   let fraction = 0;
-  for (let i = 0; i <= samples; i += 1) {
-    const at = path.getPointAtLength((length * i) / samples);
-    const distance = Math.hypot(at.x - point.x, at.y - point.y);
-    if (distance < best) { best = distance; fraction = i / samples; }
+  for (let i = 0; i < table.length; i += 1) {
+    const dx = table[i].x - point.x;
+    const dy = table[i].y - point.y;
+    const distance = dx * dx + dy * dy;
+    if (distance < best) { best = distance; fraction = i / SAMPLES; }
   }
   return fraction;
 }
@@ -66,16 +82,23 @@ export function initTimeline(): () => void {
   let svg: SVGSVGElement | null = null;
   let fractions: number[] = [];
 
+  let measuredKey = '';
   const measure = () => {
     if (!svg || !path) return;
-    const points = layoutPath(container, svg, path, items);
-    fractions = points.map((point) => fractionFor(path!, point));
+    const { points, d } = layoutPath(container, svg, path, items);
+    // Geometri sama (refresh tanpa perubahan layout) => tidak perlu menghitung ulang.
+    const key = `${svg.getAttribute('viewBox')}|${d}`;
+    if (key === measuredKey) return;
+    measuredKey = key;
+    const table = samplePath(path);
+    fractions = points.map((point) => fractionFor(table, point));
   };
 
   const build = () => {
     tween?.scrollTrigger?.kill();
     tween?.kill();
     tween = null;
+    measuredKey = '';
     svg = container.querySelector<SVGSVGElement>(window.matchMedia('(max-width: 639px)').matches ? '.timeline-tall' : '.timeline-wide');
     path = svg?.querySelector<SVGPathElement>('path') ?? null;
     if (!svg || !path) return;

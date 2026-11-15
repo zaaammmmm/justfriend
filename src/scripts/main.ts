@@ -1,77 +1,38 @@
 import 'lenis/dist/lenis.css';
 import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { initSmoothScroll, type SmoothScrollHandle } from './smooth-scroll';
 import { motionAllowed, setManualMotionReduced, syncMotionControl, systemPrefersReducedMotion } from './motion';
-import { runSplash } from './splash';
-import { playHeroIntro, stopHeroIntro, initHeroInteractions } from './animations/hero';
-import { initHeroParallax } from './animations/hero-parallax';
-import { initMembers } from './animations/members';
-import { initTimeline } from './animations/timeline';
-import { initStackCards } from './animations/stack-cards';
-import { initMarquee } from './animations/marquee';
-import { initGalleryShaders, initHorizontalGallery, initBentoGallery } from './animations/horizontal';
-import { initRevealText } from './animations/reveal-text';
-import { initLabelCursor } from './animations/cursor';
-import { initProgressFallback } from './fallbacks';
-import { initEditorialPanels } from './animations/editorial-panels';
-import { initImageSequenceSection } from './animations/image-sequence';
-import { initAmbientVideos, stopAllVideos } from './video';
-import { orderTriggers, scheduleRefresh } from './trigger-order';
+import type { MotionHandle } from './motion-setup';
 
-gsap.registerPlugin(ScrollTrigger);
-// Toolbar browser mobile menciut/muncul tidak boleh memicu refresh + rebuild pin saat scroll.
-ScrollTrigger.config({ ignoreMobileResize: true });
+let motion: MotionHandle | null = null;
+let motionLoading = false;
 
-const cleanups: Array<() => void> = [];
-let smooth: SmoothScrollHandle | null = null;
-let motionInitialized = false;
-
-function addAsyncCleanup(promise: Promise<() => void>): void {
-  void promise.then((cleanup) => {
-    if (motionAllowed() && motionInitialized) { cleanups.push(cleanup); scheduleRefresh(); }
-    else cleanup();
-  }).catch((error: unknown) => {
-    console.warn('Animasi opsional tidak dapat diinisialisasi.', error);
-  });
+/** Lapisan animasi berat dimuat sebagai chunk terpisah, setelah halaman interaktif. */
+async function startMotion(): Promise<void> {
+  if (!motionAllowed() || motion || motionLoading) return;
+  motionLoading = true;
+  try {
+    const module = await import('./motion-setup');
+    if (motionAllowed() && !motion) motion = module.setupMotion();
+  } catch (error) {
+    console.warn('Animasi tidak dapat dimuat; halaman tetap berfungsi tanpa animasi.', error);
+  } finally {
+    motionLoading = false;
+  }
 }
 
-function teardownMotion(): void {
-  motionInitialized = false;
-  stopHeroIntro();
-  cleanups.splice(0).reverse().forEach((cleanup) => cleanup());
-  smooth?.destroy();
-  smooth = null;
-  stopAllVideos();
+function stopMotion(): void {
+  motion?.destroy();
+  motion = null;
 }
 
-function setupMotion(): void {
-  if (!motionAllowed() || motionInitialized) return;
-  motionInitialized = true;
-  smooth = initSmoothScroll();
-  cleanups.push(initProgressFallback());
-  cleanups.push(initEditorialPanels(smooth.lenis));
-  cleanups.push(initTimeline());
-  cleanups.push(initStackCards());
-  cleanups.push(initMarquee(smooth.lenis));
-  cleanups.push(initBentoGallery());
-  cleanups.push(initHorizontalGallery(smooth.lenis));
-  cleanups.push(initGalleryShaders());
-  cleanups.push(initHeroParallax());
-  cleanups.push(initLabelCursor());
-  cleanups.push(initImageSequenceSection());
-  cleanups.push(initAmbientVideos());
-  addAsyncCleanup(initHeroInteractions());
-  addAsyncCleanup(initMembers());
-  addAsyncCleanup(initRevealText());
-  // Urutkan trigger sesuai letaknya di halaman, lalu satu refresh terjadwal (debounce).
-  orderTriggers();
-  const refreshController = new AbortController();
-  window.addEventListener('load', () => scheduleRefresh(), { once: true, signal: refreshController.signal });
-  document.querySelectorAll<HTMLImageElement>('img').forEach((image) => {
-    if (!image.complete) image.addEventListener('load', () => scheduleRefresh(400), { once: true, signal: refreshController.signal });
-  });
-  cleanups.push(() => refreshController.abort());
+function whenIdle(callback: () => void): void {
+  const run = () => {
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (idle) idle.call(window, callback, { timeout: 1500 });
+    else setTimeout(callback, 200);
+  };
+  if (document.readyState === 'complete') run();
+  else window.addEventListener('load', run, { once: true });
 }
 
 function clearMomentHash(): void {
@@ -101,7 +62,7 @@ function initMomentDialogs(): void {
     lastMomentTrigger = trigger;
     if (!dialog.open) dialog.showModal();
     history.replaceState(null, '', `#momen-${slug}`);
-    smooth?.lenis?.stop();
+    motion?.lenis?.stop();
     if (dateNode && motionAllowed()) {
       gsap.fromTo(dateNode, { scale: 1.4, rotation: -2 }, { scale: 1, rotation: 0, duration: 0.6, ease: 'signature', overwrite: 'auto' });
     }
@@ -117,7 +78,7 @@ function initMomentDialogs(): void {
 
   dialog.addEventListener('close', () => {
     clearMomentHash();
-    if (motionAllowed()) smooth?.lenis?.start();
+    if (motionAllowed()) motion?.lenis?.start();
     lastMomentTrigger?.focus();
     lastMomentTrigger = null;
   });
@@ -131,7 +92,7 @@ function initMomentDialogs(): void {
     document.querySelector('#storyVideoMount')?.replaceChildren();
     const transcript = document.querySelector<HTMLElement>('#videoTranscript');
     if (transcript) transcript.textContent = '';
-    if (motionAllowed()) smooth?.lenis?.start();
+    if (motionAllowed()) motion?.lenis?.start();
     lastVideoTrigger?.focus();
     lastVideoTrigger = null;
   });
@@ -185,7 +146,7 @@ function initMomentDialogs(): void {
         transcriptNode.textContent = `Transkrip: ${button.dataset.transcript}`;
       }
       videoDialog.showModal();
-      smooth?.lenis?.stop();
+      motion?.lenis?.stop();
     });
   });
 
@@ -227,12 +188,8 @@ function initGlobalControls(): void {
 
   document.addEventListener('rk:motionchange', () => {
     syncMotionControl();
-    if (motionAllowed()) {
-      setupMotion();
-      playHeroIntro();
-    } else {
-      teardownMotion();
-    }
+    if (motionAllowed()) void startMotion();
+    else stopMotion();
   });
 
   document.querySelector<HTMLButtonElement>('#shareBtn')?.addEventListener('click', async (event) => {
@@ -265,8 +222,7 @@ function initGlobalControls(): void {
 
 function boot(): void {
   initFloatingHeader();
-  setupMotion();
-  runSplash(smooth?.lenis ?? null, playHeroIntro);
+  whenIdle(() => { void startMotion(); });
   initMomentDialogs();
   initGlobalControls();
 }

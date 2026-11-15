@@ -1,91 +1,6 @@
 import gsap from 'gsap';
 import { motionAllowed } from '../motion';
 
-let introPlayed = false;
-let introTimeline: gsap.core.Timeline | null = null;
-
-export function playHeroIntro(): void {
-  if (!motionAllowed() || introPlayed) return;
-  introPlayed = true;
-
-  const heroPhoto = document.querySelector<HTMLElement>('.hero-photo');
-  const letters = gsap.utils.toArray<HTMLElement>('.hero-title-line .letter');
-  const polaroids = gsap.utils.toArray<HTMLElement>('.polaroid');
-  const cue = document.querySelector<HTMLElement>('.hero-bottomline');
-
-  const timeline = gsap.timeline({ defaults: { ease: 'power3.out' } });
-  introTimeline = timeline;
-
-  if (heroPhoto) {
-    gsap.set(heroPhoto, {
-      scale: 1.18,
-      opacity: 0,
-      filter: 'blur(18px) saturate(0.65)',
-      transformOrigin: 'center center',
-    });
-    timeline.to(heroPhoto, {
-      opacity: 1,
-      scale: 1.06, // sama dengan CSS: overscan agar parallax tidak membuka tepi kosong
-      filter: 'blur(0px) saturate(0.55)', // sama dengan CSS agar tidak melompat setelah intro
-      duration: 1.5,
-    }, 0);
-  }
-
-  if (letters.length) {
-    gsap.set(letters, {
-      opacity: 0,
-      yPercent: 118,
-      filter: 'blur(12px)',
-      rotateX: 48,
-      transformPerspective: 1000,
-    });
-    timeline.to(letters, {
-      opacity: 1,
-      yPercent: 0,
-      rotateX: 0,
-      filter: 'blur(0px)',
-      duration: 1.1,
-      stagger: 0.04,
-      ease: 'expo.out',
-    }, 0.15);
-  }
-
-  if (polaroids.length) {
-    // Pertahankan kemiringan dari CSS (--rot); sebelumnya intro berakhir di rotate: 0.
-    const baseRot = (el: Element) => Number.parseFloat(getComputedStyle(el).getPropertyValue('--rot')) || 0;
-    gsap.set(polaroids, {
-      opacity: 0,
-      y: 64,
-      x: 18,
-      rotation: (_i: number, el: Element) => baseRot(el) + 6,
-      scale: 0.9,
-      filter: 'blur(8px)',
-    });
-    timeline.to(polaroids, {
-      opacity: 1,
-      y: 0,
-      x: 0,
-      rotation: (_i: number, el: Element) => baseRot(el),
-      scale: 1,
-      filter: 'blur(0px)',
-      duration: 1.2,
-      stagger: 0.08,
-      ease: 'expo.out',
-    }, 0.4);
-  }
-
-  if (cue) {
-    gsap.set(cue, { opacity: 0, y: 18, scale: 0.96 });
-    timeline.to(cue, {
-      opacity: 1,
-      y: 0,
-      scale: 1,
-      duration: 0.7,
-      ease: 'power2.out',
-    }, 1.05);
-  }
-}
-
 export async function initHeroInteractions(): Promise<() => void> {
   if (!motionAllowed()) return () => undefined;
   const stage = document.querySelector<HTMLElement>('#heroStage');
@@ -191,11 +106,4 @@ export async function initHeroInteractions(): Promise<() => void> {
 function updateTilt(target: HTMLElement, inertia: typeof import('gsap/InertiaPlugin').InertiaPlugin): void {
   const velocity = inertia.getVelocity(target, 'x') || 0;
   gsap.to(target, { rotation: gsap.utils.clamp(-6, 6, velocity / 250), duration: 0.35, ease: 'signature', overwrite: 'auto' });
-}
-
-/** Complete the intro cleanly when motion is disabled mid-animation. */
-export function stopHeroIntro(): void {
-  if (!introTimeline) return;
-  introTimeline.progress(1).kill();
-  introTimeline = null;
 }
