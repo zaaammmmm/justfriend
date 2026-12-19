@@ -98,3 +98,31 @@ docs/{PRD_Portfolio_Pertemanan_v1.2.md,PRD-v1.2-audit.md,portfolio_pertemanan_v2
 ```
 
 Satu halaman Astro dirender statis; data koleksi dikompilasi ke HTML. GSAP/Lenis hanya diinisialisasi di browser. Koleksi foto menggunakan `image()` Astro Content Collections + Zod; gambar ditransformasikan melalui `astro:assets` ke WebP responsive variants. Tidak ada SPA atau React island.
+
+## Struktur aset per section
+
+Panduan lengkap, pemetaan section, dan format nama file tersedia di [`public/ASSETS.md`](public/ASSETS.md).
+
+Aset statis disusun berdasarkan section di:
+
+```text
+public/images/01-hero/
+public/images/02-opening/
+public/images/03-members/
+public/images/04-visual/
+public/images/05-timeline/
+public/images/06-explore/
+public/images/07-moments/
+public/images/08-middle/
+public/images/09-notes/
+public/images/10-shuffle/
+public/images/11-video-posters/
+public/images/12-late/
+public/images/13-gallery/
+public/images/14-together/
+public/images/15-closing/
+public/images/shared/
+public/video/{ambient,story,captions}/
+```
+
+Foto yang direferensikan oleh JSON Astro tetap diletakkan di `src/content/{members,moments,gallery,videos}/`, bukan di `public/`, karena diproses sebagai `astro:assets`.

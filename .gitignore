@@ -1,8 +1,29 @@
+# Dependencies & package caches
 node_modules/
+.npm/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build & Astro / Vercel outputs
 dist/
 .astro/
+.vercel/
+*.tsbuildinfo
+
+# Environment & secrets (jangan pernah commit key/password)
 .env
 .env.*
 !.env.example
+
+# Supabase local temp
+supabase/.temp/
+.supabase/
+
+# OS & editor junk
 .DS_Store
-node_modules
+Thumbs.db
+
+# Local docs & public assets
+docs/
+public/
