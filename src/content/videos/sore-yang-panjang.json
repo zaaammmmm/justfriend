@@ -2,13 +2,12 @@
   "slug": "sore-yang-panjang",
   "title": "Sore yang panjang",
   "kind": "ambient",
-  "poster": "./poster-ambient.png",
-  "mp4": "/video/sore-yang-panjang-720.mp4",
-  "webm": "/video/sore-yang-panjang-720.webm",
+  "poster": "./poster-sore.jpg",
+  "mp4": "/video/ambient/sore-yang-panjang-720.mp4",
   "aspect": "16/9",
   "hasSpeech": false,
-  "sourceReady": false,
   "consent": true,
   "hidden": false,
+  "sourceReady": true,
   "placeholder": true
 }

@@ -1,0 +1,12 @@
+{
+  "name": "Nama Anggota 11",
+  "nickname": "Panggilan 11",
+  "fact": "Fakta singkat anggota (ganti dengan detail yang disetujui).",
+  "role": "ANGGOTA",
+  "quote": "Kutipan contoh; ganti dengan kutipan asli setelah mendapat izin.",
+  "photo": "./member-11.png",
+  "alt": "Placeholder foto anggota 11; ganti dengan foto yang telah disetujui.",
+  "consent": true,
+  "hidden": false,
+  "placeholder": true
+}
