@@ -155,8 +155,6 @@ const isSupabaseLive = data?.source === 'supabase';
                   <article class:list={['member', { 'is-hidden': member.hidden }]} style={member.hidden ? 'opacity:.5' : undefined}>
                     <div class="member-copy">
                       <h3 class="member-name">{member.name}</h3>
-                      <p class="member-role">{member.fact}</p>
-                      <p class="member-quote">“{member.quote}”</p>
                       <div class="edit-item-actions">
                         {member.hidden && <span class="edit-badge edit-badge--hidden">Tersembunyi</span>}
                         <button class="edit-btn edit-btn--sm" type="button" data-edit-item data-table="members" data-id={member.id} disabled={!isSupabaseLive}>Edit</button>
@@ -207,7 +205,7 @@ const isSupabaseLive = data?.source === 'supabase';
                     <img class="edit-card__media" src={moment.photoUrl} alt={moment.alt} loading="lazy" />
                     <div class="edit-card__body">
                       <div class="edit-badges">
-                        <span class="edit-badge">{moment.dateLabel}</span>
+                        <span class="edit-badge">{moment.date}</span>
                         {moment.showInTimeline && <span class="edit-badge">Timeline</span>}
                         {moment.featured && <span class="edit-badge">Momen Stack</span>}
                         {moment.hidden && <span class="edit-badge edit-badge--hidden">Tersembunyi</span>}

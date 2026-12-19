@@ -89,10 +89,7 @@ const TABLE_FIELDS: Record<Exclude<TableName, 'site_sections'>, { title: string;
     fields: [
       { name: 'name', label: 'Nama lengkap', type: 'text', required: true, maxLength: 80 },
       { name: 'nickname', label: 'Panggilan', type: 'text', required: true, maxLength: 60 },
-      { name: 'fact', label: 'Fakta singkat (maks 120 karakter)', type: 'text', required: true, maxLength: 120 },
-      { name: 'quote', label: 'Kutipan (maks 120 karakter)', type: 'textarea', required: true, maxLength: 120 },
       { name: 'photo_url', label: 'Foto anggota (otomatis WebP 400px)', type: 'image', required: true, folder: 'members', maxWidth: 400, pathField: 'photo_path' },
-      { name: 'alt', label: 'Deskripsi foto (min 5 karakter)', type: 'text', required: true, maxLength: 160 },
       { name: 'sort_order', label: 'Urutan tampil', type: 'number', min: 1, max: 999 },
       { name: 'hidden', label: 'Sembunyikan dari website publik', type: 'checkbox' },
     ],
@@ -102,7 +99,6 @@ const TABLE_FIELDS: Record<Exclude<TableName, 'site_sections'>, { title: string;
     fields: [
       { name: 'title', label: 'Judul momen', type: 'text', required: true, maxLength: 120 },
       { name: 'date', label: 'Tanggal (YYYY atau YYYY-MM atau YYYY-MM-DD)', type: 'text', required: true, placeholder: '2024-08' },
-      { name: 'date_label', label: 'Label tanggal di kartu', type: 'text', required: true, placeholder: 'ARSIP · 2024 / 08' },
       { name: 'story', label: 'Cerita (maks 600 karakter)', type: 'textarea', required: true, maxLength: 600 },
       { name: 'photo_url', label: 'Foto momen (otomatis WebP 1000px)', type: 'image', required: true, folder: 'moments', maxWidth: 1000, pathField: 'photo_path' },
       { name: 'alt', label: 'Deskripsi foto (min 5 karakter)', type: 'text', required: true, maxLength: 160 },
@@ -501,7 +497,6 @@ function initEditorApp(): void {
         featured: true,
         source_ready: true,
         date: new Date().toISOString().slice(0, 7),
-        date_label: `ARSIP · ${new Date().getFullYear()} / ${String(new Date().getMonth() + 1).padStart(2, '0')}`,
       };
       openEditor(`Tambah ${cfg.title}`, table, cfg.fields, defaults);
     });
@@ -527,7 +522,6 @@ function initEditorApp(): void {
         poster_path: found.posterPath ?? '',
         mp4_url: found.mp4Url ?? '',
         webm_url: found.webmUrl ?? '',
-        date_label: found.dateLabel ?? '',
         show_in_timeline: found.showInTimeline ?? false,
         sort_order: found.sortOrder ?? 1,
         source_ready: found.sourceReady ?? true,

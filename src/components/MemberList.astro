@@ -11,11 +11,9 @@ const { members } = Astro.props;
         <article class="member" tabindex="0" data-member>
           <div class="member-copy">
             <h3 class="member-name">{member.name}</h3>
-            <p class="member-role">{member.fact}</p>
-            <p class="member-quote">“{member.quote}”</p>
             {member.signaturePath && <svg class="member-signature" viewBox="0 0 220 60" aria-hidden="true"><path class="signature-path" d={member.signaturePath} /></svg>}
           </div>
-          <img class="member-photo" src={member.photoUrl} alt={member.alt} width="180" height="220" loading="lazy" decoding="async" />
+          <img class="member-photo" src={member.photoUrl} alt={`Foto ${member.name}`} width="180" height="220" loading="lazy" decoding="async" />
         </article>
       ))}
     </div>

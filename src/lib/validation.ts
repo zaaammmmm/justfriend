@@ -141,21 +141,23 @@ export function validateTablePayload(
       };
     }
 
-    case 'members':
+    case 'members': {
+      const name = asText(raw.name, 'Nama', 1, 80);
       return {
-        name: asText(raw.name, 'Nama', 1, 80),
-        nickname: asText(raw.nickname ?? raw.name, 'Panggilan', 1, 60),
-        fact: asText(raw.fact, 'Fakta singkat', 1, 120),
+        name,
+        nickname: asText(raw.nickname ?? name, 'Panggilan', 1, 60),
+        fact: asOptionalText(raw.fact, 'Fakta singkat', 120) ?? '',
         role: asText(raw.role ?? 'ANGGOTA', 'Peran', 1, 40),
-        quote: asText(raw.quote, 'Kutipan', 1, 120),
+        quote: asOptionalText(raw.quote, 'Kutipan', 120) ?? '',
         photo_url: asRequiredMediaUrl(raw.photo_url, 'Foto anggota'),
         photo_path: asPhotoPath(raw.photo_path),
-        alt: asText(raw.alt ?? `Foto ${String(raw.name ?? 'anggota')}`, 'Teks alt foto', 5, 160),
+        alt: asOptionalText(raw.alt, 'Teks alt foto', 160) ?? `Foto anggota ${name}`,
         signature_path: asOptionalText(raw.signature_path, 'SVG path tanda tangan', 500),
         sort_order: asPositiveInt(raw.sort_order, 1),
         consent: asBool(raw.consent, true),
         hidden: asBool(raw.hidden, false),
       };
+    }
 
     case 'moments': {
       const title = asText(raw.title, 'Judul momen', 1, 120);
@@ -168,7 +170,7 @@ export function validateTablePayload(
       return {
         slug: slugRaw,
         date,
-        date_label: asText(raw.date_label, 'Label tanggal', 1, 60),
+        date_label: date,
         title,
         story: asText(raw.story, 'Cerita', 1, 600),
         photo_url: asRequiredMediaUrl(raw.photo_url, 'Foto momen'),

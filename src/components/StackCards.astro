@@ -13,7 +13,6 @@ const rotations = [-2, 1.5, -1, 2, -1.5, 1, -2.2];
           <div class={`stack-card__inner ${index < moments.length - 1 ? 'has-next' : ''}`}>
             <img src={moment.photoUrl} alt={moment.alt} width="900" height="680" loading="lazy" decoding="async" />
             <div class="stack-caption">
-              <span class="meta">{moment.dateLabel}</span>
               <h3>{moment.title}</h3>
               <p>{moment.story}</p>
             </div>

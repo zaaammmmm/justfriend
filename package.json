@@ -9,7 +9,8 @@
     "validate:assets": "node scripts/validate-assets.mjs",
     "build": "npm run validate:assets && astro check && astro build",
     "preview": "astro preview",
-    "clean:metadata": "bash scripts/strip-image-metadata.sh"
+    "clean:metadata": "bash scripts/strip-image-metadata.sh",
+    "migrate:supabase": "node scripts/migrate-local-to-supabase.mjs"
   },
   "dependencies": {
     "@astrojs/vercel": "8.2.11",
