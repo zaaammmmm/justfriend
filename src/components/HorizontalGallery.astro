@@ -9,7 +9,7 @@ const items = gallery.slice(0, 8);
     <div class="gallery gallery--curved" id="gallery-scrubbed" data-count={items.length} aria-label="Galeri kenangan">
       {items.map((item, index) => (
         <figure class:list={['gallery__item', { 'is-main': index === 0 }]} tabindex="0" aria-label={item.alt}>
-          <img src={item.photoUrl} alt={item.alt} width="1000" height="760" loading="eager" decoding="async" />
+          <img src={item.photoUrl} alt={item.alt} width="1000" height="760" loading="eager" decoding="async" crossorigin="anonymous" />
           <figcaption class="gallery__caption">{item.caption}</figcaption>
         </figure>
       ))}

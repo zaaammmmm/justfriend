@@ -9,6 +9,7 @@ export function initHeroParallax(): () => void {
   const photo = hero?.querySelector<HTMLElement>('.hero-photo') ?? null;
   const stage = hero?.querySelector<HTMLElement>('.hero-stage') ?? null;
   const center = hero?.querySelector<HTMLElement>('.hero-center') ?? null;
+  const foreground = hero?.querySelector<HTMLElement>('.hero-foreground') ?? null;
   const layers = [...document.querySelectorAll<HTMLElement>('[data-parallax-layer]')];
   if (!hero || !layers.length || !motionAllowed()) return () => undefined;
 
@@ -27,6 +28,7 @@ export function initHeroParallax(): () => void {
     if (photo) tl.to(photo, { yPercent: 12, scale: 1.14, ease: 'none' }, 0);
     if (stage) tl.to(stage, { y: -88, ease: 'none' }, 0);
     if (center) tl.to(center, { y: -28, autoAlpha: 0.2, ease: 'none' }, 0);
+    if (foreground) tl.to(foreground, { y: -64, scale: 1.05, ease: 'none' }, 0);
   }, hero);
 
   if (!fine) return () => ctx.revert();

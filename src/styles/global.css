@@ -282,12 +282,8 @@ img, video { display: block; max-width: 100%; }
 .hero-scroll-cue { position: absolute; right: 14px; top: 52%; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 10px; color: rgba(255, 255, 255, 0.78); font: 600 10px/1 var(--mono); letter-spacing: 0.24em; pointer-events: none; transform: translateY(-50%); }
 .hero-scroll-cue span { writing-mode: vertical-rl; text-orientation: mixed; }
 .hero-scroll-cue .intro-arrow { margin: 0; font-size: 12px; }
-.photo-secret { position: absolute; left: 50%; top: 52%; z-index: 5; width: 32px; height: 32px; border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 50%; background: rgba(12, 13, 15, 0.42); color: rgba(255, 255, 255, 0.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); cursor: default; pointer-events: auto; transform: translate(-50%, -50%); transition: background-color 220ms ease, color 220ms ease, box-shadow 320ms var(--signature), transform 320ms var(--signature); }
-@media (hover: hover) and (pointer: fine) {
-  .photo-secret:hover { background: var(--warm); color: var(--ink-950); transform: translate(-50%, -50%) scale(1.14); box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.16); }
-}
-#photoSecretNote { position: absolute; left: 50%; top: 44%; z-index: 6; max-width: 240px; padding: 14px 16px; border-radius: 10px; background: var(--paper-soft); color: var(--paper-dark); font: italic 14px/1.5 var(--display); transform: translate(-50%, -50%) rotate(-2deg); box-shadow: 0 16px 34px rgba(0, 0, 0, 0.42); pointer-events: none; }
-.secret-note { color: var(--paper-dark); }
+.hero-foreground { position: absolute; left: 50%; bottom: 0; z-index: 4; display: flex; justify-content: center; align-items: flex-end; pointer-events: none; transform: translateX(-50%); will-change: transform; }
+.hero-foreground__img { display: block; max-height: 76svh; max-width: min(76vw, 760px); width: auto; height: auto; object-fit: contain; object-position: bottom center; filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.55)); user-select: none; }
 
 /* Intro hero murni CSS: berjalan sejak paint pertama. */
 @keyframes intro-photo { from { opacity: 0; } }
@@ -733,7 +729,7 @@ img, video { display: block; max-width: 100%; }
   .polaroid.p2, .polaroid.p4 { display: none; }
   .polaroid.p3 { top: 0; left: 34%; }
   .polaroid.p5 { top: 14px; right: 0; left: auto; }
-  .photo-secret { left: auto; right: 16px; top: 50%; transform: translateY(-50%); }
+  .hero-foreground__img { max-height: 50svh; max-width: 90vw; }
   .section { padding: 88px 0; }
   .scroll-chapter__inner { width: calc(100% - 36px); }
   .members-grid, .notes-grid { grid-template-columns: 1fr; }

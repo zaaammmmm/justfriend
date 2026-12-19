@@ -12,7 +12,8 @@ export interface HeroSection {
   title: string;
   pill: string;
   description: string;
-  secretNote: string;
+  foregroundUrl: string | null;
+  foregroundPath: string | null;
   photoUrl: string;
   photoPath: string | null;
 }
@@ -158,7 +159,8 @@ export const DEFAULT_SECTIONS: SiteSections = {
     pill: 'Sampai kapan?',
     description:
       'Tentang orang-orang yang datang tanpa rencana, lalu entah bagaimana menjadi bagian dari hampir semua cerita.',
-    secretNote: 'Kalau kamu sampai di sini, berarti kamu bagian dari cerita ini.',
+    foregroundUrl: null,
+    foregroundPath: null,
     photoUrl: '/images/main.jpg',
     photoPath: null,
   },

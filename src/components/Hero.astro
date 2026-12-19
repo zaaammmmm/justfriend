@@ -12,7 +12,7 @@ const titleLetters = Array.from(hero.title);
 const bgStyle = `background-image:url('${hero.photoUrl.replace(/'/g, '%27')}')`;
 ---
 <section class="hero" id="hero" aria-labelledby="hero-title">
-  <div class="hero-photo" style={bgStyle} data-parallax-layer data-depth="0.45" aria-hidden="true"></div>
+  <div class="hero-photo" style={bgStyle} data-src={hero.photoUrl} data-parallax-layer data-depth="0.45" aria-hidden="true"></div>
   <div class="hero-shade" aria-hidden="true"></div>
 
   <div class="hero-stage" id="heroStage" aria-label="Kolase foto kenangan">
@@ -56,6 +56,9 @@ const bgStyle = `background-image:url('${hero.photoUrl.replace(/'/g, '%27')}')`;
     <i class="intro-arrow" data-intro-arrow>↓</i>
   </div>
 
-  <button class="photo-secret" type="button" data-secret-photo aria-label="Arahkan kursor untuk melihat catatan tersembunyi" aria-expanded="false">+</button>
-  <p class="secret-note" id="photoSecretNote" hidden>{hero.secretNote}</p>
+  {hero.foregroundUrl && (
+    <div class="hero-foreground" data-parallax-layer data-depth="1.35" aria-hidden="true">
+      <img class="hero-foreground__img" src={hero.foregroundUrl} alt="" decoding="async" fetchpriority="high" />
+    </div>
+  )}
 </section>

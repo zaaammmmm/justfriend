@@ -141,13 +141,17 @@ export function initBentoGallery(lenis: Lenis | null = null): () => void {
       const mesh = new Mesh(gl, { geometry, program });
       mesh.setParent(strip);
 
-      const upload = () => {
-        if (!imgEl || !imgEl.complete || !imgEl.naturalWidth) return;
-        texture.image = imgEl;
-        program.uniforms.uImageSize.value = [imgEl.naturalWidth, imgEl.naturalHeight];
-      };
-      if (imgEl?.complete && imgEl.naturalWidth) upload();
-      else imgEl?.addEventListener('load', upload, { once: true });
+      const src = imgEl?.currentSrc || imgEl?.getAttribute('src') || '';
+      if (src) {
+        const glImg = new Image();
+        glImg.crossOrigin = 'anonymous';
+        glImg.decoding = 'async';
+        glImg.onload = () => {
+          texture.image = glImg;
+          program.uniforms.uImageSize.value = [glImg.naturalWidth || 1000, glImg.naturalHeight || 760];
+        };
+        glImg.src = src;
+      }
 
       return { mesh, program };
     });

@@ -7,7 +7,6 @@ interface Props {
   description?: string;
   ogImage?: string;
   preloadImage?: string;
-  disableMotion?: boolean;
 }
 
 const {
@@ -15,7 +14,6 @@ const {
   description = 'Sebuah arsip kecil tentang orang-orang, tempat, dan hal-hal yang membuat kita menjadi kita.',
   ogImage = '/images/og-placeholder.png',
   preloadImage = '/images/main.jpg',
-  disableMotion = false,
 } = Astro.props;
 const site = Astro.site ?? new URL('https://example.invalid');
 const canonical = new URL(Astro.url.pathname, site).toString();
@@ -52,8 +50,9 @@ const absoluteOgImage = new URL(ogImage, site).toString();
     </style>
   </head>
   <body>
-    {!disableMotion && <div class="progress" aria-hidden="true"></div>}
-    {!disableMotion && <div id="cursorLabel" class="cursor-label" aria-hidden="true"></div>}
+    <div class="progress" aria-hidden="true"></div>
+    <div id="cursorLabel" class="cursor-label" aria-hidden="true"></div>
     <slot />
+    <script>import '../scripts/main.ts';</script>
   </body>
 </html>

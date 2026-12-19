@@ -65,15 +65,7 @@ const FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec2 uv = coverUv(vUv, uImageSize, uPlaneSize);
-
-    float shift = clamp(abs(uVelo) * 0.0045, 0.0, 0.012);
-    float r = texture2D(tMap, uv + vec2(shift, 0.0)).r;
-    float g = texture2D(tMap, uv).g;
-    float b = texture2D(tMap, uv - vec2(shift * 0.8, 0.0)).b;
-    vec3 color = vec3(r, g, b);
-
-    float grain = (hash(vUv * 512.0 + fract(uTime)) - 0.5) * uGrain;
-    color += grain;
+    vec3 color = texture2D(tMap, uv).rgb;
 
     if (uVignette > 0.0) {
       float v = smoothstep(1.15, 0.25, distance(vUv, vec2(0.5)));
@@ -176,7 +168,8 @@ export function initWebGLPlanes(lenis: Lenis | null): () => void {
       const geometry = new Plane(gl, { widthSegments: 20, heightSegments: 20 });
 
       let ready = false;
-      const texture = loadTextureFromSrc(gl, '/images/main.jpg', (w, h) => {
+      const heroSrc = heroPhoto.dataset.src || '/images/main.jpg';
+      const texture = loadTextureFromSrc(gl, heroSrc, (w, h) => {
         program.uniforms.uImageSize.value = [w, h];
         ready = true;
         canvas.classList.add('is-ready');

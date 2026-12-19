@@ -43,13 +43,7 @@ const SEQ_FRAG = /* glsl */ `
     float dist = length(centered);
     float lens = sin(uProgress * 3.14159265) * 0.06 * dist * dist;
     vec2 uv = coverUv(pUv + centered * lens, uImageSize, uPlaneSize);
-
-    float split = sin(uProgress * 3.14159265) * 0.0055;
-    float r = texture2D(tMap, uv + vec2(split, 0.0)).r;
-    float g = texture2D(tMap, uv).g;
-    float b = texture2D(tMap, uv - vec2(split, 0.0)).b;
-
-    gl_FragColor = vec4(r, g, b, 1.0);
+    gl_FragColor = vec4(texture2D(tMap, uv).rgb, 1.0);
   }
 `;
 

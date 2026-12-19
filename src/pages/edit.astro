@@ -1,8 +1,9 @@
 ---
-import BaseLayout from '../components/BaseLayout.astro';
+import '../styles/tokens.css';
+import '../styles/global.css';
+import '../styles/editor.css';
 import { isAuthenticated } from '../lib/auth';
 import { loadSiteData } from '../lib/content';
-import '../styles/editor.css';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 
@@ -10,7 +11,25 @@ const authed = isAuthenticated(Astro.cookies);
 const data = authed ? await loadSiteData({ includeHidden: true }) : null;
 const isSupabaseLive = data?.source === 'supabase';
 ---
-<BaseLayout title="Edit Arsip — Just Friend" disableMotion={true} preloadImage="">
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Edit Arsip — Just Friend</title>
+    <meta name="theme-color" content="#0c0d0f" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex,nofollow" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style is:inline>
+      html { background: #0c0d0f; color: #f7f8fa; scrollbar-gutter: stable; overflow-x: clip; }
+      body { overflow-x: clip; }
+    </style>
+  </head>
+  <body>
   {!authed ? (
     <main class="edit-gate">
       <div class="edit-gate__card">
@@ -73,7 +92,7 @@ const isSupabaseLive = data?.source === 'supabase';
             <div class="edit-section-bar">
               <div class="edit-section-bar__info">
                 <span class="edit-section-bar__tag">1 · Awal (Hero)</span>
-                <span class="edit-section-bar__hint">Judul, deskripsi, catatan rahasia, dan foto latar utama.</span>
+                <span class="edit-section-bar__hint">Judul, deskripsi, foto latar utama, dan foto depan parallax (auto hapus background).</span>
               </div>
               <button class="edit-btn edit-btn--primary" type="button" data-edit-section="hero" disabled={!isSupabaseLive}>Edit Bagian Ini</button>
             </div>
@@ -85,9 +104,18 @@ const isSupabaseLive = data?.source === 'supabase';
               <div class="hero-corner-right">
                 <span class="hero-pill">{data.sections.hero.pill}</span>
                 <p class="hero-desc">{data.sections.hero.description}</p>
-                <p style="font-size:12px;opacity:.7;margin-top:8px">Catatan (+): {data.sections.hero.secretNote}</p>
+                {data.sections.hero.foregroundUrl ? (
+                  <p style="font-size:12px;color:#86efac;margin-top:8px">Foto depan parallax aktif (cutout transparan)</p>
+                ) : (
+                  <p style="font-size:12px;opacity:.65;margin-top:8px">Foto depan parallax belum diisi</p>
+                )}
               </div>
             </div>
+            {data.sections.hero.foregroundUrl && (
+              <div class="hero-foreground" style="max-height:260px;opacity:.9" aria-hidden="true">
+                <img class="hero-foreground__img" src={data.sections.hero.foregroundUrl} alt="" style="max-height:260px" />
+              </div>
+            )}
           </div>
         </section>
 
@@ -405,4 +433,5 @@ const isSupabaseLive = data?.source === 'supabase';
     </div>
   )}
   <script>import '../scripts/editor.ts';</script>
-</BaseLayout>
+  </body>
+</html>

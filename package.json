@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@astrojs/vercel": "8.2.11",
+    "@imgly/background-removal": "1.7.0",
     "@supabase/supabase-js": "2.120.1",
     "astro": "^5.14.0",
     "dotenv": "^16.4.7",

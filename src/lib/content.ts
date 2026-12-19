@@ -40,6 +40,8 @@ function mergeSections(
       sections.hero = {
         ...sections.hero,
         ...c,
+        foregroundUrl: c.foregroundUrl || null,
+        foregroundPath: c.foregroundPath || null,
         photoUrl: row.photo_url || sections.hero.photoUrl,
         photoPath: row.photo_path ?? null,
       };

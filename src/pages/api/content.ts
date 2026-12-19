@@ -57,12 +57,25 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
   const supabase = getAdminSupabase();
   if (body.table === 'site_sections') {
+    const sectionKey = String(validated.section_key ?? '');
+    const existing = await supabase
+      .from('site_sections')
+      .select('photo_path, content')
+      .eq('section_key', sectionKey)
+      .maybeSingle();
+    const prevPhoto = existing.data?.photo_path ?? null;
+    const prevFg = (existing.data?.content as Record<string, string | null> | null)?.foregroundPath ?? null;
+    const nextFg = (validated.content as Record<string, string | null> | null)?.foregroundPath ?? null;
+
     const { data, error } = await supabase
       .from('site_sections')
       .upsert(validated, { onConflict: 'section_key' })
       .select()
       .single();
     if (error) return json({ error: error.message }, 400);
+
+    if (prevPhoto && prevPhoto !== validated.photo_path) await removeStorageFile(prevPhoto);
+    if (prevFg && prevFg !== nextFg) await removeStorageFile(prevFg);
     return json({ item: data }, 200);
   }
 
@@ -114,12 +127,25 @@ export const PATCH: APIRoute = async ({ request, cookies }) => {
   }
 
   if (body.table === 'site_sections') {
+    const sectionKey = String(validated.section_key ?? '');
+    const existing = await supabase
+      .from('site_sections')
+      .select('photo_path, content')
+      .eq('section_key', sectionKey)
+      .maybeSingle();
+    const prevPhoto = existing.data?.photo_path ?? null;
+    const prevFg = (existing.data?.content as Record<string, string | null> | null)?.foregroundPath ?? null;
+    const nextFg = (validated.content as Record<string, string | null> | null)?.foregroundPath ?? null;
+
     const { data, error } = await supabase
       .from('site_sections')
       .upsert(validated, { onConflict: 'section_key' })
       .select()
       .single();
     if (error) return json({ error: error.message }, 400);
+
+    if (prevPhoto && prevPhoto !== validated.photo_path) await removeStorageFile(prevPhoto);
+    if (prevFg && prevFg !== nextFg) await removeStorageFile(prevFg);
     return json({ item: data }, 200);
   }
 

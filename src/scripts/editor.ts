@@ -17,6 +17,7 @@ interface FieldDef {
   folder?: 'members' | 'moments' | 'gallery' | 'sections' | 'videos';
   maxWidth?: number;
   pathField?: string;
+  autoRemoveBg?: boolean;
 }
 
 const SECTION_FIELDS: Record<SectionKey, { title: string; fields: FieldDef[] }> = {
@@ -27,8 +28,8 @@ const SECTION_FIELDS: Record<SectionKey, { title: string; fields: FieldDef[] }> 
       { name: 'title', label: 'Judul utama', type: 'text', required: true, placeholder: 'Friend' },
       { name: 'pill', label: 'Teks tombol pill', type: 'text', required: true },
       { name: 'description', label: 'Deskripsi', type: 'textarea', required: true },
-      { name: 'secretNote', label: 'Catatan tersembunyi (+)', type: 'text', required: true },
       { name: 'photo_url', label: 'Foto latar Hero (otomatis WebP)', type: 'image', folder: 'sections', maxWidth: 1600, pathField: 'photo_path' },
+      { name: 'foregroundUrl', label: 'Foto depan Parallax (auto hapus background + WebP transparan)', type: 'image', folder: 'sections', maxWidth: 1200, pathField: 'foregroundPath', autoRemoveBg: true },
     ],
   },
   opening: {
@@ -247,7 +248,9 @@ function initEditorApp(): void {
         box.className = 'edit-upload-box';
 
         const preview = document.createElement('img');
-        preview.className = 'edit-upload-preview';
+        preview.className = field.autoRemoveBg
+          ? 'edit-upload-preview edit-upload-preview--cutout'
+          : 'edit-upload-preview';
         const currentUrl = String(initial[field.name] ?? '');
         if (currentUrl) preview.src = currentUrl;
         else preview.hidden = true;
@@ -257,9 +260,24 @@ function initEditorApp(): void {
         fileInput.accept = 'image/*';
         fileInput.id = `field-${field.name}`;
 
+        let removeBgToggle: HTMLInputElement | null = null;
+        if (field.autoRemoveBg) {
+          const toggleLabel = document.createElement('label');
+          toggleLabel.className = 'edit-checkbox';
+          removeBgToggle = document.createElement('input');
+          removeBgToggle.type = 'checkbox';
+          removeBgToggle.checked = true;
+          toggleLabel.append(removeBgToggle, document.createTextNode('Hapus background otomatis (AI di browser)'));
+          box.append(toggleLabel);
+        }
+
         const meta = document.createElement('p');
         meta.className = 'edit-upload-meta';
-        meta.textContent = currentUrl ? 'Foto siap. Pilih file baru untuk ganti (otomatis WebP).' : 'Pilih foto (akan otomatis dikompres ke WebP).';
+        meta.textContent = currentUrl
+          ? 'Foto siap. Pilih file baru untuk ganti (otomatis WebP).'
+          : field.autoRemoveBg
+            ? 'Pilih foto subjek (background otomatis dihapus lalu disimpan sebagai WebP transparan).'
+            : 'Pilih foto (akan otomatis dikompres ke WebP).';
 
         const urlInput = document.createElement('input');
         urlInput.type = 'hidden';
@@ -276,14 +294,22 @@ function initEditorApp(): void {
           const picked = fileInput.files?.[0];
           if (!picked) return;
           dialogError!.textContent = '';
-          meta.textContent = 'Mengompres ke WebP...';
           dialogSave!.disabled = true;
 
           try {
-            const compressed = await compressToWebP(picked, field.maxWidth ?? 1000, 0.8);
+            let sourceFile = picked;
+            if (field.autoRemoveBg && removeBgToggle?.checked) {
+              meta.textContent = 'Menghapus background otomatis (unduh model AI pertama kali mungkin 10–20 detik)...';
+              const { removeBackground } = await import('@imgly/background-removal');
+              const cutoutBlob = await removeBackground(picked);
+              sourceFile = new File([cutoutBlob], picked.name.replace(/\.[^.]+$/, '.png'), { type: 'image/png' });
+            }
+
+            meta.textContent = 'Mengompres ke WebP...';
+            const compressed = await compressToWebP(sourceFile, field.maxWidth ?? 1000, field.autoRemoveBg ? 0.84 : 0.8);
             preview.src = URL.createObjectURL(compressed.file);
             preview.hidden = false;
-            meta.textContent = `WebP siap (${formatBytes(compressed.originalBytes)} -> ${formatBytes(compressed.webpBytes)}, ${compressed.width}x${compressed.height}). Mengunggah...`;
+            meta.textContent = `WebP siap (${formatBytes(picked.size)} -> ${formatBytes(compressed.webpBytes)}, ${compressed.width}x${compressed.height}). Mengunggah...`;
 
             const formData = new FormData();
             formData.append('file', compressed.file);
@@ -297,7 +323,7 @@ function initEditorApp(): void {
             }
             urlInput.value = uploadJson.url;
             pathInput.value = uploadJson.path;
-            meta.textContent = `Terunggah WebP: ${formatBytes(compressed.originalBytes)} -> ${formatBytes(compressed.webpBytes)}`;
+            meta.textContent = `Terunggah WebP: ${formatBytes(picked.size)} -> ${formatBytes(compressed.webpBytes)}`;
           } catch (error) {
             meta.textContent = '';
             dialogError!.textContent = error instanceof Error ? error.message : 'Gagal memproses foto.';
@@ -307,6 +333,22 @@ function initEditorApp(): void {
         });
 
         box.append(preview, fileInput, meta, urlInput, pathInput);
+
+        if (field.autoRemoveBg) {
+          const clearBtn = document.createElement('button');
+          clearBtn.type = 'button';
+          clearBtn.className = 'edit-btn edit-btn--sm edit-btn--danger';
+          clearBtn.textContent = 'Kosongkan foto depan';
+          clearBtn.addEventListener('click', () => {
+            urlInput.value = '';
+            pathInput.value = '';
+            preview.hidden = true;
+            preview.removeAttribute('src');
+            meta.textContent = 'Foto depan dikosongkan. Klik Simpan untuk menerapkan.';
+          });
+          box.append(clearBtn);
+        }
+
         row.append(box);
         dialogFields!.append(row);
         continue;
@@ -363,6 +405,10 @@ function initEditorApp(): void {
           if (field.name === 'photo_url') {
             photoUrl = String(fd.get('photo_url') ?? '').trim() || null;
             photoPath = String(fd.get('photo_path') ?? '').trim() || null;
+          } else if (field.type === 'image') {
+            const pathField = field.pathField ?? 'photo_path';
+            content[field.name] = String(fd.get(field.name) ?? '').trim();
+            content[pathField] = String(fd.get(pathField) ?? '').trim();
           } else {
             content[field.name] = String(fd.get(field.name) ?? '');
           }
