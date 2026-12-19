@@ -10,31 +10,56 @@ export async function initHeroInteractions(): Promise<() => void> {
   const title = document.querySelector<HTMLElement>('#hero-title');
   if (title && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
     const letters = [...title.querySelectorAll<HTMLElement>('.letter')];
-    const quick = letters.map((letter) => gsap.quickTo(letter, 'y', { duration: 0.35, ease: 'signature' }));
-    const onMove = (event: PointerEvent) => {
-      const rects = letters.map((letter) => letter.getBoundingClientRect());
-      const writes: Array<{ index: number; y: number }> = [];
-      rects.forEach((rect, index) => {
-        const distance = Math.hypot(event.clientX - (rect.left + rect.width / 2), event.clientY - (rect.top + rect.height / 2));
-        const amount = Math.max(0, 1 - distance / 200);
-        writes.push({ index, y: -5 * amount * amount });
+    const quick = letters.map((letter) => ({
+      y: gsap.quickTo(letter, 'y', { duration: 0.32, ease: 'signature' }),
+      rx: gsap.quickTo(letter, 'rotateX', { duration: 0.36, ease: 'signature' }),
+      scale: gsap.quickTo(letter, 'scale', { duration: 0.32, ease: 'signature' }),
+    }));
+    let centers: Array<{ x: number; y: number }> = [];
+    const cacheRects = () => {
+      centers = letters.map((letter) => {
+        const rect = letter.getBoundingClientRect();
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
       });
-      writes.forEach(({ index, y }) => quick[index](y));
     };
-    const onLeave = () => quick.forEach((setY) => setY(0));
+    const onMove = (event: PointerEvent) => {
+      if (!centers.length) cacheRects();
+      centers.forEach((center, index) => {
+        const distance = Math.hypot(event.clientX - center.x, event.clientY - center.y);
+        const amount = Math.max(0, 1 - distance / 220);
+        const ease = amount * amount;
+        quick[index].y(-10 * ease);
+        quick[index].rx(14 * ease);
+        quick[index].scale(1 + 0.045 * ease);
+      });
+    };
+    const onLeave = () => quick.forEach((q) => { q.y(0); q.rx(0); q.scale(1); });
+    title.addEventListener('pointerenter', cacheRects);
     title.addEventListener('pointermove', onMove);
     title.addEventListener('pointerleave', onLeave);
-    cleanups.push(() => { title.removeEventListener('pointermove', onMove); title.removeEventListener('pointerleave', onLeave); gsap.killTweensOf(letters); });
+    window.addEventListener('resize', cacheRects, { passive: true });
+    cleanups.push(() => {
+      title.removeEventListener('pointerenter', cacheRects);
+      title.removeEventListener('pointermove', onMove);
+      title.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('resize', cacheRects);
+      gsap.killTweensOf(letters);
+    });
   } else if (title) {
     const letters = [...title.querySelectorAll<HTMLElement>('.letter')];
     const onScroll = () => {
       const rect = title.getBoundingClientRect();
       const progress = gsap.utils.clamp(0, 1, (window.innerHeight - rect.top) / (window.innerHeight + rect.height));
-      letters.forEach((letter, index) => { letter.style.setProperty('--scroll-lift', `${Math.sin(progress * Math.PI + index * 0.12) * 1.5}px`); });
+      letters.forEach((letter, index) => {
+        letter.style.transform = `translate3d(0, ${Math.sin(progress * Math.PI + index * 0.16) * 3}px, 0)`;
+      });
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
-    cleanups.push(() => window.removeEventListener('scroll', onScroll));
+    cleanups.push(() => {
+      window.removeEventListener('scroll', onScroll);
+      letters.forEach((letter) => { letter.style.transform = ''; });
+    });
   }
 
   const wrappers = gsap.utils.toArray<HTMLElement>('.polaroid', stage);

@@ -13,10 +13,12 @@ export function initStackCards(): () => void {
     const inner = card.querySelector<HTMLElement>('.stack-card__inner');
     if (!next || !inner) return;
     tweens.push(gsap.to(inner, {
-      scale: 0.94,
-      opacity: 0.7,
+      scale: 0.9,
+      rotateX: -7,
+      y: -12,
+      opacity: 0.62,
       ease: 'none',
-      scrollTrigger: { trigger: next, start: 'top bottom', end: 'top 40%', scrub: true, invalidateOnRefresh: true },
+      scrollTrigger: { trigger: next, start: 'top bottom', end: 'top 38%', scrub: true, invalidateOnRefresh: true },
     }));
   });
   return () => tweens.forEach((tween) => { tween.scrollTrigger?.kill(); tween.kill(); });

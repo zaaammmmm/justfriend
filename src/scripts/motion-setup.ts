@@ -17,9 +17,14 @@ import { initBentoGallery } from './animations/horizontal';
 import { initRevealText } from './animations/reveal-text';
 import { initLabelCursor } from './animations/cursor';
 import { initProgressFallback } from './fallbacks';
-import { initEditorialPanels } from './animations/editorial-panels';
 import { initImageSequenceSection } from './animations/image-sequence';
 import { initAmbientVideos, stopAllVideos } from './video';
+import { initExploration } from './animations/exploration';
+import { initScrollWord } from './animations/scroll-word';
+import { initScrollChapters } from './animations/scroll-chapters';
+import { initAmbientMotion } from './animations/ambient-motion';
+import { initSpatialFlow } from './animations/spatial-flow';
+import { initWebGLPlanes } from './webgl-planes';
 import { orderTriggers, scheduleRefresh } from './trigger-order';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -35,6 +40,7 @@ export function setupMotion(): MotionHandle | null {
   if (!motionAllowed()) return null;
 
   let active = true;
+  document.body.classList.add('js-motion');
   const cleanups: Array<() => void> = [];
   const smooth = initSmoothScroll();
 
@@ -48,15 +54,20 @@ export function setupMotion(): MotionHandle | null {
   };
 
   cleanups.push(initProgressFallback());
-  cleanups.push(initEditorialPanels(smooth.lenis));
+  cleanups.push(initWebGLPlanes(smooth.lenis));
   cleanups.push(initTimeline());
   cleanups.push(initStackCards());
   cleanups.push(initMarquee(smooth.lenis));
-  cleanups.push(initBentoGallery());
+  cleanups.push(initBentoGallery(smooth.lenis));
   cleanups.push(initHeroParallax());
   cleanups.push(initLabelCursor());
   cleanups.push(initImageSequenceSection());
   cleanups.push(initAmbientVideos());
+  cleanups.push(initExploration(smooth.lenis));
+  cleanups.push(initAmbientMotion(smooth.lenis));
+  cleanups.push(initScrollWord());
+  cleanups.push(initScrollChapters());
+  cleanups.push(initSpatialFlow());
   addAsyncCleanup(initHeroInteractions());
   addAsyncCleanup(initMembers());
   addAsyncCleanup(initRevealText());
@@ -75,6 +86,7 @@ export function setupMotion(): MotionHandle | null {
     lenis: smooth.lenis,
     destroy() {
       active = false;
+      document.body.classList.remove('js-motion');
       cleanups.splice(0).reverse().forEach((cleanup) => cleanup());
       smooth.destroy();
       stopAllVideos();

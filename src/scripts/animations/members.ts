@@ -1,90 +1,93 @@
 import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motionAllowed } from '../motion';
+
+gsap.registerPlugin(ScrollTrigger);
 
 export async function initMembers(): Promise<() => void> {
   if (!motionAllowed()) return () => undefined;
   const members = [...document.querySelectorAll<HTMLElement>('[data-member]')];
   if (!members.length) return () => undefined;
   const cleanups: Array<() => void> = [];
-  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-  let Flip: typeof import('gsap/Flip').Flip | null = null;
   let DrawSVGPlugin: typeof import('gsap/DrawSVGPlugin').DrawSVGPlugin | null = null;
   try {
-    const modules = await Promise.all([import('gsap/Flip'), import('gsap/DrawSVGPlugin')]);
-    Flip = modules[0].Flip;
-    DrawSVGPlugin = modules[1].DrawSVGPlugin;
-    gsap.registerPlugin(Flip, DrawSVGPlugin);
+    const mod = await import('gsap/DrawSVGPlugin');
+    DrawSVGPlugin = mod.DrawSVGPlugin;
+    gsap.registerPlugin(DrawSVGPlugin);
   } catch {
-    // Hover/tap tetap berfungsi dengan CSS bila plugin tambahan tidak tersedia.
+    // Scroll/focus tetap berfungsi tanpa plugin tambahan.
   }
 
   members.forEach((member) => {
-    const photo = member.querySelector<HTMLElement>('.member-photo');
+    // Codrops 3D depth corridor arc as cards enter viewport.
+    const arc = gsap.fromTo(
+      member,
+      { rotateX: 16, y: 36, scale: 0.94, opacity: 0.35 },
+      {
+        rotateX: 0,
+        y: 0,
+        scale: 1,
+        opacity: 1,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: member,
+          start: 'top 95%',
+          end: 'top 52%',
+          scrub: 0.55,
+          invalidateOnRefresh: true,
+        },
+      },
+    );
+    cleanups.push(() => {
+      arc.scrollTrigger?.kill();
+      arc.kill();
+      gsap.set(member, { clearProps: 'transform,opacity' });
+    });
+
     const signature = member.querySelector<SVGPathElement>('.signature-path');
-    if (photo && finePointer) {
-      const xTo = gsap.quickTo(photo, 'x', { duration: 0.4, ease: 'signature' });
-      const yTo = gsap.quickTo(photo, 'y', { duration: 0.4, ease: 'signature' });
-      const rotationTo = gsap.quickTo(photo, 'rotation', { duration: 0.4, ease: 'signature' });
-      const onMove = (event: PointerEvent) => {
-        const rect = member.getBoundingClientRect();
-        const width = photo.getBoundingClientRect().width || 100;
-        const height = photo.getBoundingClientRect().height || 130;
-        const x = gsap.utils.clamp(0, rect.width - width, event.clientX - rect.left - width / 2);
-        const y = gsap.utils.clamp(0, rect.height - height, event.clientY - rect.top - height / 2);
-        xTo(x - (rect.width - width));
-        yTo(y - (rect.height - height) / 2);
-        rotationTo(gsap.utils.clamp(-8, 8, event.movementX * 0.3));
-      };
-      const onEnter = () => {
-        gsap.to(photo, { clipPath: 'inset(0% 0% 0% 0%)', opacity: 1, duration: 0.5, ease: 'signature' });
-        if (signature && DrawSVGPlugin) gsap.fromTo(signature, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.8, ease: 'signature' });
-      };
-      const onLeave = () => {
-        gsap.to(photo, { clipPath: 'inset(100% 0% 0% 0%)', opacity: 0.65, duration: 0.5, ease: 'signature' });
-        xTo(0); yTo(0); rotationTo(0);
-      };
-      member.addEventListener('pointermove', onMove);
-      member.addEventListener('pointerenter', onEnter);
-      member.addEventListener('pointerleave', onLeave);
-      cleanups.push(() => {
-        member.removeEventListener('pointermove', onMove);
-        member.removeEventListener('pointerenter', onEnter);
-        member.removeEventListener('pointerleave', onLeave);
-        gsap.killTweensOf(photo);
-      });
-    }
+
+    // Scroll-driven reveal: cards entering viewport draw their signature smoothly without mouse tracking.
+    const revealTrigger = ScrollTrigger.create({
+      trigger: member,
+      start: 'top 66%',
+      end: 'bottom 34%',
+      onEnter: () => {
+        member.classList.add('is-focused');
+        if (signature && DrawSVGPlugin) {
+          gsap.fromTo(signature, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.72, ease: 'signature', overwrite: 'auto' });
+        }
+      },
+      onEnterBack: () => {
+        member.classList.add('is-focused');
+      },
+      onLeave: () => {
+        member.classList.remove('is-focused');
+      },
+      onLeaveBack: () => {
+        member.classList.remove('is-focused');
+      },
+    });
+    cleanups.push(() => {
+      revealTrigger.kill();
+      member.classList.remove('is-focused');
+    });
 
     const onFocus = () => {
       member.classList.add('is-focused');
-      if (photo) gsap.to(photo, { clipPath: 'inset(0% 0% 0% 0%)', opacity: 1, duration: 0.5, ease: 'signature' });
-      if (signature && DrawSVGPlugin) gsap.fromTo(signature, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.8, ease: 'signature' });
+      if (signature && DrawSVGPlugin) gsap.fromTo(signature, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.72, ease: 'signature', overwrite: 'auto' });
     };
-    const onBlur = () => {
-      member.classList.remove('is-focused');
-      if (photo && finePointer) gsap.to(photo, { clipPath: 'inset(100% 0% 0% 0%)', opacity: 0.65, duration: 0.5, ease: 'signature' });
-    };
+    const onBlur = () => member.classList.remove('is-focused');
+    member.addEventListener('pointerenter', onFocus);
+    member.addEventListener('pointerleave', onBlur);
     member.addEventListener('focus', onFocus);
     member.addEventListener('blur', onBlur);
-    cleanups.push(() => { member.removeEventListener('focus', onFocus); member.removeEventListener('blur', onBlur); });
-
-    if (!finePointer) {
-      const toggle = () => {
-        if (!Flip) {
-          member.classList.toggle('is-expanded');
-          member.setAttribute('aria-expanded', String(member.classList.contains('is-expanded')));
-          return;
-        }
-        const state = Flip.getState(member);
-        const expanded = !member.classList.contains('is-expanded');
-        member.classList.toggle('is-expanded', expanded);
-        member.setAttribute('aria-expanded', String(expanded));
-        Flip.from(state, { duration: 0.55, ease: 'signature', scale: true, absolute: false, nested: true });
-      };
-      const onClick = () => toggle();
-      member.addEventListener('click', onClick);
-      cleanups.push(() => member.removeEventListener('click', onClick));
-    }
+    cleanups.push(() => {
+      member.removeEventListener('pointerenter', onFocus);
+      member.removeEventListener('pointerleave', onBlur);
+      member.removeEventListener('focus', onFocus);
+      member.removeEventListener('blur', onBlur);
+    });
   });
 
   return () => cleanups.forEach((cleanup) => cleanup());

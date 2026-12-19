@@ -78,6 +78,8 @@ export function initTimeline(): () => void {
   if (!items.length) return () => undefined;
 
   let tween: gsap.core.Tween | null = null;
+  let corridorTweens: gsap.core.Tween[] = [];
+  let parallaxTweens: gsap.core.Tween[] = [];
   let path: SVGPathElement | null = null;
   let svg: SVGSVGElement | null = null;
   let fractions: number[] = [];
@@ -98,6 +100,10 @@ export function initTimeline(): () => void {
     tween?.scrollTrigger?.kill();
     tween?.kill();
     tween = null;
+    corridorTweens.forEach((t) => { t.scrollTrigger?.kill(); t.kill(); });
+    corridorTweens = [];
+    parallaxTweens.forEach((t) => { t.scrollTrigger?.kill(); t.kill(); });
+    parallaxTweens = [];
     measuredKey = '';
     svg = container.querySelector<SVGSVGElement>(window.matchMedia('(max-width: 639px)').matches ? '.timeline-tall' : '.timeline-wide');
     path = svg?.querySelector<SVGPathElement>('path') ?? null;
@@ -126,10 +132,39 @@ export function initTimeline(): () => void {
         onUpdate(self) {
           if (!path) return;
           path.style.strokeDashoffset = String(1 - self.progress);
-          items.forEach((item, index) => item.classList.toggle('is-reached', self.progress >= (fractions[index] ?? 0)));
+          let latest = -1;
+          items.forEach((item, index) => {
+            const reached = self.progress >= (fractions[index] ?? 0);
+            item.classList.toggle('is-reached', reached);
+            if (reached) latest = index;
+          });
+          items.forEach((item, index) => item.classList.toggle('is-active', index === latest));
         },
       },
     });
+    corridorTweens = items.map((item) => gsap.fromTo(
+      item,
+      { z: -150, rotateX: 12, opacity: 0.25 },
+      {
+        z: 0,
+        rotateX: 0,
+        opacity: 1,
+        ease: 'none',
+        scrollTrigger: { trigger: item, start: 'top 95%', end: 'top 52%', scrub: 0.65, invalidateOnRefresh: true },
+      },
+    ));
+    parallaxTweens = items
+      .map((item) => item.querySelector<HTMLElement>('.timeline-img'))
+      .filter((img): img is HTMLElement => Boolean(img))
+      .map((img) => gsap.fromTo(
+        img,
+        { yPercent: -6 },
+        {
+          yPercent: 6,
+          ease: 'none',
+          scrollTrigger: { trigger: img, start: 'top bottom', end: 'bottom top', scrub: 0.6, invalidateOnRefresh: true },
+        },
+      ));
     orderTriggers();
   };
 
@@ -150,6 +185,8 @@ export function initTimeline(): () => void {
   return () => {
     window.clearTimeout(timer);
     window.removeEventListener('resize', onResize);
+    corridorTweens.forEach((t) => { t.scrollTrigger?.kill(); t.kill(); });
+    parallaxTweens.forEach((t) => { t.scrollTrigger?.kill(); t.kill(); });
     tween?.scrollTrigger?.kill();
     tween?.kill();
   };

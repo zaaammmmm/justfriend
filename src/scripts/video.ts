@@ -22,10 +22,13 @@ function removeSources(video: HTMLVideoElement): void {
 
 export function initAmbientVideos(): () => void {
   const videos = [...document.querySelectorAll<HTMLVideoElement>('video[data-ambient]')];
-  if (!videos.length || !motionAllowed()) return () => undefined;
+  if (!videos.length) return () => undefined;
 
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  if (connection?.saveData) return () => undefined;
+  if (!motionAllowed() || connection?.saveData) {
+    videos.forEach(stop);
+    return () => undefined;
+  }
 
   const maxConcurrent = window.matchMedia('(max-width: 1023px)').matches ? 1 : 2;
   let disposed = false;
@@ -33,10 +36,14 @@ export function initAmbientVideos(): () => void {
   const start = async (video: HTMLVideoElement) => {
     if (disposed || activeVideos.has(video)) return;
     if (!video.dataset.loaded) {
+      let needsLoad = false;
       video.querySelectorAll<HTMLSourceElement>('source[data-src]').forEach((source) => {
-        source.src = source.dataset.src ?? '';
+        if (!source.getAttribute('src') && source.dataset.src) {
+          source.src = source.dataset.src;
+          needsLoad = true;
+        }
       });
-      video.load();
+      if (needsLoad) video.load();
       video.dataset.loaded = 'true';
     }
     while (activeVideos.size >= maxConcurrent) {
@@ -46,7 +53,7 @@ export function initAmbientVideos(): () => void {
     }
     activeVideos.add(video);
     try {
-      await video.play();
+      if (video.paused) await video.play();
       if (disposed || !video.isConnected) return stop(video);
       video.dataset.playing = 'true';
     } catch {
@@ -62,12 +69,22 @@ export function initAmbientVideos(): () => void {
       if (entry.isIntersecting) { visibleVideos.add(video); void start(video); }
       else { visibleVideos.delete(video); stop(video); }
     });
-  }, { rootMargin: '200px 0px', threshold: 0.25 });
+  }, { rootMargin: '240px 0px', threshold: 0.15 });
 
-  videos.forEach((video) => observer.observe(video));
+  videos.forEach((video) => {
+    if (!video.paused) {
+      activeVideos.add(video);
+      video.dataset.playing = 'true';
+    }
+    observer.observe(video);
+  });
+
   const onVisibility = () => {
     if (document.hidden) activeVideos.forEach(stop);
-    else videos.forEach((video) => { const rect = video.getBoundingClientRect(); if (rect.bottom > -200 && rect.top < innerHeight + 200) void start(video); });
+    else videos.forEach((video) => {
+      const rect = video.getBoundingClientRect();
+      if (rect.bottom > -240 && rect.top < innerHeight + 240) void start(video);
+    });
   };
   document.addEventListener('visibilitychange', onVisibility);
 

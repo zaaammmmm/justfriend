@@ -35,52 +35,15 @@ function whenIdle(callback: () => void): void {
   else window.addEventListener('load', run, { once: true });
 }
 
-function clearMomentHash(): void {
-  if (location.hash.startsWith('#momen-')) {
-    history.replaceState(null, '', `${location.pathname}${location.search}`);
-  }
-}
-
-function initMomentDialogs(): void {
-  const dialog = document.querySelector<HTMLDialogElement>('#momentDialog');
+function initVideoDialog(): void {
   const videoDialog = document.querySelector<HTMLDialogElement>('#videoDialog');
-  if (!dialog || !videoDialog) return;
+  if (!videoDialog) return;
 
-  let lastMomentTrigger: HTMLElement | null = null;
   let lastVideoTrigger: HTMLElement | null = null;
   let activeStoryVideo: HTMLVideoElement | null = null;
 
-  const openMoment = (trigger: HTMLElement) => {
-    const slug = trigger.dataset.openMoment;
-    if (!slug) return;
-    const titleNode = document.querySelector<HTMLElement>('#dialogTitle');
-    const dateNode = document.querySelector<HTMLElement>('#dialogDate');
-    const storyNode = document.querySelector<HTMLElement>('#dialogStory');
-    if (titleNode) titleNode.textContent = trigger.dataset.title ?? 'Catatan kenangan';
-    if (dateNode) dateNode.textContent = trigger.dataset.date ?? '';
-    if (storyNode) storyNode.textContent = trigger.dataset.story ?? '';
-    lastMomentTrigger = trigger;
-    if (!dialog.open) dialog.showModal();
-    history.replaceState(null, '', `#momen-${slug}`);
-    motion?.lenis?.stop();
-    if (dateNode && motionAllowed()) {
-      gsap.fromTo(dateNode, { scale: 1.4, rotation: -2 }, { scale: 1, rotation: 0, duration: 0.6, ease: 'signature', overwrite: 'auto' });
-    }
-  };
-
-  document.querySelectorAll<HTMLElement>('[data-open-moment]').forEach((trigger) => {
-    trigger.addEventListener('click', () => openMoment(trigger));
-  });
-
   document.querySelectorAll<HTMLButtonElement>('.dialog-close').forEach((button) => {
     button.addEventListener('click', () => button.closest('dialog')?.close());
-  });
-
-  dialog.addEventListener('close', () => {
-    clearMomentHash();
-    if (motionAllowed()) motion?.lenis?.start();
-    lastMomentTrigger?.focus();
-    lastMomentTrigger = null;
   });
 
   videoDialog.addEventListener('close', () => {
@@ -108,11 +71,7 @@ function initMomentDialogs(): void {
       mount.replaceChildren();
       if (transcriptNode) transcriptNode.textContent = '';
 
-      if (button.dataset.videoReady !== 'true') {
-        const note = document.createElement('p');
-        note.textContent = 'Sumber video belum ditambahkan. Poster tetap ditampilkan sampai file video yang telah disetujui tersedia.';
-        mount.append(note);
-      } else {
+      if (button.dataset.videoReady === 'true') {
         const video = document.createElement('video');
         video.controls = true;
         video.preload = 'metadata';
@@ -149,33 +108,80 @@ function initMomentDialogs(): void {
       motion?.lenis?.stop();
     });
   });
-
-  const openFromHash = () => {
-    const match = location.hash.match(/^#momen-(.+)$/);
-    if (!match || dialog.open) return;
-    const slug = decodeURIComponent(match[1]);
-    const trigger = document.querySelector<HTMLElement>(`[data-open-moment="${CSS.escape(slug)}"]`);
-    if (trigger) window.setTimeout(() => openMoment(trigger), 100);
-  };
-  openFromHash();
-  window.addEventListener('hashchange', openFromHash);
 }
 
 function initFloatingHeader(): void {
   const header = document.querySelector<HTMLElement>('.site-header');
-  if (!header) return;
+  const nav = header?.querySelector<HTMLElement>('[data-section-nav]');
+  const links = nav ? Array.from(nav.querySelectorAll<HTMLAnchorElement>('[data-nav-link]')) : [];
+  if (!header || !nav || !links.length) return;
+
+  const targets = links
+    .map((link) => ({ link, target: document.querySelector<HTMLElement>(link.hash) }))
+    .filter((item): item is { link: HTMLAnchorElement; target: HTMLElement } => Boolean(item.target));
 
   const updateHeaderState = () => {
-    header.classList.toggle('is-scrolled', window.scrollY > 18);
+    header.classList.toggle('is-scrolled', window.scrollY > 28);
   };
-
   updateHeaderState();
   window.addEventListener('scroll', updateHeaderState, { passive: true });
-  window.addEventListener('resize', updateHeaderState);
+
+  document.querySelectorAll<HTMLAnchorElement>('[data-nav-link], [data-scroll-link]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      const target = document.querySelector<HTMLElement>(link.hash);
+      if (!target) return;
+      event.preventDefault();
+      const portalStage = target.id === 'penutup' ? target.closest<HTMLElement>('.portal-stage.is-portal-active') : null;
+      if (portalStage) {
+        const spacer = portalStage.parentElement?.classList.contains('pin-spacer') ? portalStage.parentElement : portalStage;
+        const endTop = spacer.getBoundingClientRect().top + window.scrollY + Math.max(0, spacer.offsetHeight - window.innerHeight);
+        if (motion?.lenis) {
+          motion.lenis.scrollTo(endTop, { duration: 1.15, lock: false });
+        } else {
+          window.scrollTo({ top: endTop, behavior: motionAllowed() ? 'smooth' : 'auto' });
+        }
+      } else if (motion?.lenis) {
+        motion.lenis.scrollTo(target, { offset: -92, duration: 1.15, lock: false });
+      } else {
+        const top = target.getBoundingClientRect().top + window.scrollY - 92;
+        window.scrollTo({ top, behavior: motionAllowed() ? 'smooth' : 'auto' });
+      }
+      history.replaceState(null, '', `${location.pathname}${location.search}${link.hash}`);
+    });
+  });
+
+  const setActive = (activeLink: HTMLAnchorElement) => {
+    links.forEach((link) => {
+      const active = link === activeLink;
+      link.classList.toggle('is-active', active);
+      if (active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    if (nav.scrollWidth > nav.clientWidth) {
+      const left = activeLink.offsetLeft - nav.clientWidth / 2 + activeLink.clientWidth / 2;
+      nav.scrollTo({ left, behavior: 'smooth' });
+    }
+  };
+
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (!visible) return;
+      const match = targets.find((item) => item.target === visible.target);
+      if (match) setActive(match.link);
+    }, { rootMargin: '-28% 0px -58% 0px', threshold: [0, 0.12, 0.3, 0.55] });
+    targets.forEach(({ target }) => observer.observe(target));
+  }
+
+  const initial = targets.find(({ target }) => target.id === (location.hash.slice(1) || 'hero'));
+  if (initial) setActive(initial.link);
 }
 
 function initGlobalControls(): void {
   const toggle = document.querySelector<HTMLButtonElement>('#motionToggle');
+  document.body.classList.toggle('reduce-motion', !motionAllowed());
   syncMotionControl();
   if (systemPrefersReducedMotion() && toggle) {
     toggle.disabled = true;
@@ -186,44 +192,63 @@ function initGlobalControls(): void {
     setManualMotionReduced(motionAllowed());
   });
 
-  document.addEventListener('rk:motionchange', () => {
+  window.addEventListener('rk:motionchange', () => {
     syncMotionControl();
     if (motionAllowed()) void startMotion();
     else stopMotion();
   });
 
-  document.querySelector<HTMLButtonElement>('#shareBtn')?.addEventListener('click', async (event) => {
-    const button = event.currentTarget as HTMLButtonElement;
-    const payload = { title: document.title, text: 'Sebuah arsip kecil tentang kita.', url: location.href };
-    try {
-      if (navigator.share) await navigator.share(payload);
-      else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(location.href);
-        button.textContent = 'Tautan disalin ✓';
-        window.setTimeout(() => { button.textContent = 'Bagikan ↗'; }, 1800);
-      }
-    } catch {
-      // Pengguna membatalkan dialog berbagi atau browser menolak clipboard.
-    }
-  });
-
   const secret = document.querySelector<HTMLButtonElement>('[data-secret-photo]');
   const secretNote = document.querySelector<HTMLElement>('#photoSecretNote');
-  let taps = 0;
-  secret?.addEventListener('click', () => {
-    taps += 1;
-    if (taps < 5 || !secretNote) return;
-    secretNote.hidden = false;
-    secret.setAttribute('aria-label', 'Catatan rahasia telah dibuka.');
-    secret.disabled = true;
-    if (motionAllowed()) gsap.fromTo(secretNote, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.6, ease: 'drop' });
+  if (secret && secretNote) {
+    const showSecret = () => {
+      secretNote.hidden = false;
+      secret.setAttribute('aria-expanded', 'true');
+      if (motionAllowed()) gsap.fromTo(secretNote, { opacity: 0, y: 8, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.36, ease: 'power3.out', overwrite: 'auto' });
+    };
+    const hideSecret = () => {
+      secret.setAttribute('aria-expanded', 'false');
+      if (motionAllowed()) {
+        gsap.to(secretNote, { opacity: 0, y: 6, scale: 0.96, duration: 0.24, ease: 'power2.out', overwrite: 'auto', onComplete: () => { secretNote.hidden = true; } });
+      } else {
+        secretNote.hidden = true;
+      }
+    };
+    secret.addEventListener('pointerenter', showSecret);
+    secret.addEventListener('pointerleave', hideSecret);
+    secret.addEventListener('focus', showSecret);
+    secret.addEventListener('blur', hideSecret);
+  }
+
+  const fsHint = document.querySelector<HTMLElement>('[data-fullscreen-hint]');
+  const fsHintText = document.querySelector<HTMLElement>('[data-fullscreen-hint-text]');
+  if (!document.fullscreenEnabled && fsHint) fsHint.hidden = true;
+
+  const syncFullscreenHint = () => {
+    const active = Boolean(document.fullscreenElement);
+    fsHint?.classList.toggle('is-fullscreen', active);
+    if (fsHintText) fsHintText.textContent = active ? 'Keluar layar penuh' : 'Layar penuh';
+  };
+  document.addEventListener('fullscreenchange', syncFullscreenHint);
+  syncFullscreenHint();
+
+  window.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (event.key.toLowerCase() !== 'f') return;
+    const target = event.target as HTMLElement | null;
+    if (target && (target.isContentEditable || target.closest('input, textarea, select'))) return;
+    if (document.querySelector('dialog[open]') || !document.fullscreenEnabled) return;
+
+    event.preventDefault();
+    if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
+    else void document.documentElement.requestFullscreen?.().catch(() => undefined);
   });
 }
 
 function boot(): void {
   initFloatingHeader();
   whenIdle(() => { void startMotion(); });
-  initMomentDialogs();
+  initVideoDialog();
   initGlobalControls();
 }
 

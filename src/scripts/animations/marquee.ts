@@ -6,12 +6,10 @@ const LOOP_SECONDS = 30;
 
 export function initMarquee(lenis: Lenis | null): () => void {
   const rows = [...document.querySelectorAll<HTMLElement>('[data-marquee]')];
-  const pauseButton = document.querySelector<HTMLButtonElement>('#pauseMarquee');
   if (!rows.length || !motionAllowed()) return () => undefined;
 
   const tweens: gsap.core.Tween[] = [];
   const cleanupRows: Array<() => void> = [];
-  let pausedByButton = false;
   const wrap = gsap.utils.wrap(0, LOOP_SECONDS);
 
   rows.forEach((row) => {
@@ -27,6 +25,8 @@ export function initMarquee(lenis: Lenis | null): () => void {
     let direction = 1;
     let boost = 1;
     let speed = base;
+    let skew = 0;
+    let targetSkew = 0;
     let hovering = false;
     let visible = true;
 
@@ -38,6 +38,7 @@ export function initMarquee(lenis: Lenis | null): () => void {
     const update = ({ velocity }: { velocity: number }) => {
       if (Math.abs(velocity) > 0.2) direction = Math.sign(velocity);
       boost = Math.min(4, 1 + Math.abs(velocity) * 0.2);
+      targetSkew = gsap.utils.clamp(-7, 7, velocity * 0.28 * base);
     };
     lenis?.on('scroll', update);
 
@@ -46,11 +47,14 @@ export function initMarquee(lenis: Lenis | null): () => void {
 
     const tick = () => {
       boost += (1 - boost) * 0.05;
-      if (pausedByButton || !visible) return;
+      targetSkew *= 0.9;
+      skew += (targetSkew - skew) * 0.14;
+      if (!visible) return;
       const dt = gsap.ticker.deltaRatio(60) / 60;
-      const target = base * direction * boost * (hovering ? 0.2 : 1);
-      speed += (target - speed) * 0.12;
+      const target = hovering ? 0 : base * direction * boost;
+      speed += (target - speed) * 0.1;
       tween.time(wrap(tween.time() + dt * speed));
+      gsap.set(inner, { skewX: Math.abs(skew) > 0.05 ? skew : 0 });
     };
     gsap.ticker.add(tick);
     cleanupRows.push(() => {
@@ -59,17 +63,11 @@ export function initMarquee(lenis: Lenis | null): () => void {
       observer.disconnect();
       lenis?.off('scroll', update);
       gsap.ticker.remove(tick);
+      gsap.set(inner, { clearProps: 'skewX' });
     });
   });
 
-  const onPause = () => {
-    pausedByButton = !pausedByButton;
-    pauseButton?.setAttribute('aria-pressed', String(pausedByButton));
-    if (pauseButton) pauseButton.textContent = pausedByButton ? '▶ Lanjutkan tulisan' : 'Ⅱ  Jeda tulisan';
-  };
-  pauseButton?.addEventListener('click', onPause);
   return () => {
-    pauseButton?.removeEventListener('click', onPause);
     cleanupRows.forEach((cleanup) => cleanup());
     tweens.forEach((tween) => tween.kill());
   };
