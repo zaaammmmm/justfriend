@@ -1,0 +1,32 @@
+---
+import type { MomentItem } from '../lib/types';
+interface Props { moments: MomentItem[]; }
+const { moments } = Astro.props;
+const cards = moments.slice(0, 5);
+const tilts = [-2.5, 2, -1.5, 2.5, -2];
+---
+<section class="section memory-shuffle section--graphite" id="acak-kenangan" aria-labelledby="shuffle-heading">
+  <div class="wrap">
+    <h2 class="sr-only" id="shuffle-heading">Kita buka halaman acak.</h2>
+    <div class="shuffle-track" data-shuffle-track>
+      {cards.map((moment, index) => (
+        <article class="shuffle-card" data-shuffle-card tabindex="0" style={`--tilt:${tilts[index]}deg;--float-delay:${(index * -1.05).toFixed(2)}s`} aria-label={`${moment.title} — arahkan kursor untuk membaca cerita`}>
+          <div class="shuffle-card__inner">
+            <div class="shuffle-face shuffle-face--front">
+              <img src={moment.photoUrl} alt={moment.alt} width="520" height="660" loading="lazy" decoding="async" />
+              <div class="shuffle-front-meta">
+                <time class="meta">{moment.dateLabel}</time>
+                <h3>{moment.title}</h3>
+              </div>
+            </div>
+            <div class="shuffle-face shuffle-face--back">
+              <time class="meta">{moment.dateLabel}</time>
+              <strong class="shuffle-card-title">{moment.title}</strong>
+              <p class="shuffle-card-story">{moment.story}</p>
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>

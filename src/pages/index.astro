@@ -1,5 +1,5 @@
 ---
-import { getCollection } from 'astro:content';
+import { loadSiteData } from '../lib/content';
 import BaseLayout from '../components/BaseLayout.astro';
 import Hero from '../components/Hero.astro';
 import MemberList from '../components/MemberList.astro';
@@ -9,66 +9,103 @@ import Marquee from '../components/Marquee.astro';
 import HorizontalGallery from '../components/HorizontalGallery.astro';
 import VideoClip from '../components/VideoClip.astro';
 import Closing from '../components/Closing.astro';
+import NotesWall from '../components/NotesWall.astro';
+import MemoryShuffle from '../components/MemoryShuffle.astro';
 import StoryDialog from '../components/StoryDialog.astro';
 
-function visible<T extends { data: { hidden?: boolean; consent?: boolean } }>(items: T[]): T[] {
-  return items.filter((item) => item.data.consent === true && item.data.hidden !== true);
-}
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
 
-const members = visible(await getCollection('members'));
-const allMoments = visible(await getCollection('moments'));
-const timelineMoments = allMoments.filter((moment) => moment.data.showInTimeline).sort((a,b) => a.data.date.localeCompare(b.data.date));
-const featuredMoments = allMoments.filter((moment) => moment.data.featured).slice(0, 7);
-const jokes = visible(await getCollection('jokes')).sort((a,b) => a.data.order - b.data.order);
-const gallery = visible(await getCollection('gallery')).sort((a,b) => a.data.order - b.data.order);
-const videos = visible(await getCollection('videos')).sort((a,b) => a.data.kind.localeCompare(b.data.kind));
-const contactEmail = import.meta.env.PUBLIC_CONTACT_EMAIL || 'arsip@example.com';
+const {
+  sections,
+  members,
+  moments,
+  timelineMoments,
+  featuredMoments,
+  jokes,
+  gallery,
+  videos,
+} = await loadSiteData();
 ---
-<BaseLayout>
+<BaseLayout preloadImage={sections.hero.photoUrl}>
   <header class="site-header">
     <div class="wrap nav-shell">
       <div class="nav-pill">
-        <a class="brand" href="#top" aria-label="Just Friend, kembali ke atas">
-          <span class="brand-icon" aria-hidden="true">RK</span>
+        <a class="brand" href="#hero" aria-label="Just Friend, kembali ke atas">
+          <span class="brand-icon" aria-hidden="true">JF</span>
           <span class="brand-label">Just Friend</span>
         </a>
-        <nav class="nav-right" aria-label="Navigasi utama">
-          <a href="#anggota">Anggota</a>
-          <a href="#timeline">Perjalanan</a>
-          <a href="#galeri">Galeri</a>
-          <button class="motion-toggle" id="motionToggle" type="button" aria-pressed="false" aria-label="Kurangi gerak">
-            <span class="button-icon" aria-hidden="true"></span>
-          </button>
+        <nav class="nav-right" aria-label="Navigasi semua bagian" data-section-nav>
+          <a href="#hero" data-nav-link>Awal</a>
+          <a href="#anggota" data-nav-link>Anggota</a>
+          <a href="#image-sequence-section" data-nav-link>Visual</a>
+          <a href="#timeline" data-nav-link>Perjalanan</a>
+          <a href="#momen" data-nav-link>Momen</a>
+          <a href="#catatan" data-nav-link>Catatan</a>
+          <a href="#acak-kenangan" data-nav-link>Acak</a>
+          <a href="#video" data-nav-link>Video</a>
+          <a href="#galeri" data-nav-link>Galeri</a>
+          <a href="#penutup" data-nav-link>Akhir</a>
         </nav>
+        <button class="motion-toggle" id="motionToggle" type="button" aria-pressed="false" aria-label="Kurangi gerak">
+          <span class="button-icon" aria-hidden="true"></span>
+        </button>
       </div>
     </div>
   </header>
   <main id="top">
-    <Hero gallery={gallery} memberCount={members.length} />
-    <div class="intro-band"><div class="intro-line wrap"><span>BUKAN SEKADAR FOTO</span><strong>Ini tentang kita, yang pernah ada di sana.</strong><span>SWIPE / SCROLL ↓</span></div></div>
+    <Hero gallery={gallery} hero={sections.hero} />
+    <section class="scroll-chapter scroll-chapter--opening" id="opening" data-scroll-chapter="opening" aria-label="Awal cerita">
+      <div class="scroll-chapter__inner">
+        <div class="scroll-chapter__lines" aria-label={`${sections.opening.line1} ${sections.opening.line2} ${sections.opening.line3}`}>
+          <span data-chapter-line>{sections.opening.line1}</span>
+          <span data-chapter-line>{sections.opening.line2}</span>
+          <span data-chapter-line>{sections.opening.line3}</span>
+        </div>
+      </div>
+    </section>
     <MemberList members={members} />
     <section class="section section--graphite image-sequence-section" id="image-sequence-section">
       <div class="wrap">
-        <div class="image-sequence-wrap">
-          <canvas id="image-sequence" width="1158" height="770" aria-label="Animasi gambar besar" role="img"></canvas>
+        <div class="image-sequence-wrap" data-sequence-aperture data-src={sections.visual.photoUrl}>
+          <img class="sequence-fallback" src={sections.visual.photoUrl} alt={sections.visual.alt} width="1600" height="1060" loading="lazy" decoding="async" />
         </div>
       </div>
     </section>
     <Timeline moments={timelineMoments} />
     <StackCards moments={featuredMoments} />
-    <Marquee jokes={jokes} />
-    <VideoClip videos={videos} />
-    <HorizontalGallery gallery={gallery} />
-    <Closing />
-  </main>
-  <footer class="site-footer">
-    <div class="wrap">
-      <div class="footer-top">
-        <div><div class="footer-title">Just Friend<span class="accent-dot"></span></div><p class="meta footer-meta">ARSIP KENANGAN · 2022—2026</p></div>
-        <div class="footer-links"><a href="#top">Kembali ke atas ↑</a><a href="#galeri">Galeri</a><button id="shareBtn" type="button">Bagikan ↗</button><a href={`mailto:${contactEmail}?subject=Permintaan%20hapus%20foto`}>Hapus saya / privasi</a></div>
+    <section class="scroll-chapter scroll-chapter--middle" id="middle" data-scroll-chapter="middle" aria-label="Tawa dan cerita">
+      <div class="scroll-chapter__inner">
+        <div class="scroll-chapter__duo">
+          <span data-chapter-left>{sections.middle.leftText}</span>
+          <span data-chapter-right>{sections.middle.rightText}</span>
+        </div>
+        <div class="scroll-chapter__rule" data-chapter-rule></div>
       </div>
-      <div class="footer-bottom"><span>DIBUAT DARI MATERI DAN INGATAN BERSAMA</span><span>NO TRACKERS · NO PUBLIC COMMENTS</span></div>
+    </section>
+    <NotesWall jokes={jokes} />
+    <Marquee jokes={jokes} />
+    <MemoryShuffle moments={moments} />
+    <VideoClip videos={videos} />
+    <section class="scroll-chapter scroll-chapter--late" id="late" data-scroll-chapter="late" aria-label="Waktu dan kenangan">
+      <div class="scroll-chapter__inner">
+        <div class="scroll-chapter__late-title" aria-label={`${sections.late.line1} ${sections.late.line2}`}>
+          <span data-chapter-late-line>{sections.late.line1}</span>
+          <span data-chapter-late-line class="scroll-chapter__outline">{sections.late.line2}</span>
+        </div>
+      </div>
+    </section>
+    <HorizontalGallery gallery={gallery} />
+    <div class="portal-stage" data-portal-stage>
+      <section class="scroll-word-section" id="cerita-bersama" aria-label="Cerita yang kita jalani bersama" data-scroll-word-section>
+        <div class="scroll-word-inner">
+          <p class="scroll-word-kicker" data-scroll-word-kicker>{sections.scroll_word.kicker}</p>
+          <h2 class="scroll-word-title" data-scroll-word-title>{sections.scroll_word.title}</h2>
+          <p class="scroll-word-caption" data-scroll-word-caption>{sections.scroll_word.caption}</p>
+        </div>
+      </section>
+      <Closing closing={sections.closing} />
     </div>
-  </footer>
+  </main>
   <StoryDialog />
+  <script>import '../scripts/main.ts';</script>
 </BaseLayout>

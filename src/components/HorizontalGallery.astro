@@ -1,18 +1,23 @@
 ---
-import { Image } from 'astro:assets';
-import type { CollectionEntry } from 'astro:content';
-interface Props { gallery: CollectionEntry<'gallery'>[]; }
+import type { GalleryItem } from '../lib/types';
+interface Props { gallery: GalleryItem[]; }
 const { gallery } = Astro.props;
 const items = gallery.slice(0, 8);
 ---
-<section class="section gallery-section section--paper editorial-panel" data-editorial-panel id="galeri">
+<section class="section gallery-section section--ink" id="galeri">
   <div class="gallery-wrap">
-    <div class="gallery gallery--bento gallery--switch" id="gallery-scrubbed" data-count={items.length} aria-label="Scrubbed Bento Gallery">
+    <div class="gallery gallery--curved" id="gallery-scrubbed" data-count={items.length} aria-label="Galeri kenangan">
       {items.map((item, index) => (
-        <figure class:list={['gallery__item', { 'is-main': index === 0 }]} style={`--r:${item.data.rotation}deg`} tabindex="0" data-cursor="lihat" aria-label={item.data.alt}>
-          <Image src={item.data.photo} alt={item.data.alt} width={1000} height={760} widths={[500,1000]} sizes="100vw" loading="lazy" decoding="async" format="webp" quality={72} />
+        <figure class:list={['gallery__item', { 'is-main': index === 0 }]} tabindex="0" aria-label={item.alt}>
+          <img src={item.photoUrl} alt={item.alt} width="1000" height="760" loading="eager" decoding="async" />
+          <figcaption class="gallery__caption">{item.caption}</figcaption>
         </figure>
       ))}
+    </div>
+    <div class="gallery-hud" data-gallery-hud aria-live="polite">
+      <p class="gallery-hud__caption" data-gallery-active-caption>{items[0]?.caption ?? ''}</p>
+      <p class="gallery-hud__sub">Just Friend • Arsip Kenangan</p>
+      <span class="meta gallery-hud__counter" data-gallery-counter>01 / {String(items.length).padStart(2, '0')}</span>
     </div>
   </div>
 </section>

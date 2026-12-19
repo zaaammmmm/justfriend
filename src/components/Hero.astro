@@ -1,38 +1,61 @@
 ---
-import { Image } from 'astro:assets';
-import type { CollectionEntry } from 'astro:content';
+import type { GalleryItem, HeroSection } from '../lib/types';
 
 interface Props {
-  gallery: CollectionEntry<'gallery'>[];
-  memberCount: number;
+  gallery: GalleryItem[];
+  hero: HeroSection;
 }
-const { gallery, memberCount } = Astro.props;
-const rotations = [-3, 4, 2, -2, 5, 3];
+const { gallery, hero } = Astro.props;
+const rotations = [-7, 4, -1.5, 3.5, -6];
+const depths = [1.1, 1.45, 1.8, 1.45, 1.15];
+const titleLetters = Array.from(hero.title);
+const bgStyle = `background-image:url('${hero.photoUrl.replace(/'/g, '%27')}')`;
 ---
-<section class="hero editorial-panel" data-editorial-panel data-panel-pin id="hero" aria-labelledby="hero-title">
-  <div class="hero-photo" data-parallax-layer="background" aria-hidden="true"></div>
+<section class="hero" id="hero" aria-labelledby="hero-title">
+  <div class="hero-photo" style={bgStyle} data-parallax-layer data-depth="0.45" aria-hidden="true"></div>
   <div class="hero-shade" aria-hidden="true"></div>
-  <div class="wrap hero-grid">
-    <div class="hero-copy"> 
-      <h1 id="hero-title" aria-label="Just Friend.">
-        <span class="hero-title-line" aria-hidden="true"><span class="letter" style="--i:0">J</span><span class="letter" style="--i:1">u</span><span class="letter" style="--i:2">s</span><span class="letter" style="--i:3">t</span></span>
-        <span class="hero-title-line hero-title-line--second" aria-hidden="true"><em><span class="letter" style="--i:4">F</span><span class="letter" style="--i:5">r</span><span class="letter" style="--i:6">i</span><span class="letter" style="--i:7">e</span><span class="letter" style="--i:8">n</span><span class="letter" style="--i:9">d</span></em></span>
-      </h1>
-      <p class="hero-desc">Tentang orang-orang yang datang tanpa rencana, lalu entah bagaimana menjadi bagian dari hampir semua cerita.</p>
-    </div>
-    <div class="hero-stage" id="heroStage" aria-label="Kolase foto kenangan">
-      {gallery.slice(0, 6).map((item, index) => (
-        <figure class={`polaroid p${index + 1}`} style={`--rot:${rotations[index]}deg;--n:${index}`}>
-          <div class="polaroid__inner" data-draggable data-rot="0" tabindex="0" role="group" aria-label={`Foto kenangan: ${item.data.caption}`} data-cursor="seret">
-            <Image src={item.data.photo} alt={item.data.alt} width={420} height={514} widths={[220,420,640]} sizes="(max-width: 639px) 29vw, 180px" loading={index < 2 ? 'eager' : 'lazy'} fetchpriority={index === 0 ? 'high' : undefined} decoding={index < 2 ? 'sync' : 'async'} format="webp" quality={76} />
-            <figcaption>{item.data.caption}</figcaption>
-            <span class="polaroid-wash" aria-hidden="true"></span>
-          </div>
-        </figure>
-      ))}
-      <p class="hero-note">foto-foto yang tersisa</p>
-      <button class="photo-secret" type="button" data-secret-photo aria-label="Ketuk foto ini lima kali untuk membuka catatan rahasia">✳</button>
-      <p class="secret-note" id="photoSecretNote" hidden>Kalau kamu sampai di sini, berarti kamu bagian dari cerita ini. ✳</p>
+
+  <div class="hero-stage" id="heroStage" aria-label="Kolase foto kenangan">
+    {gallery.slice(0, 5).map((item, index) => (
+      <figure
+        class={`polaroid p${index + 1}`}
+        style={`--rot:${rotations[index]}deg;--n:${index}`}
+        data-parallax-layer
+        data-depth={depths[index]}
+      >
+        <div class="polaroid__inner" data-draggable data-rot="0" tabindex="0" role="group" aria-label={`Foto kenangan: ${item.caption}`} data-cursor="seret">
+          <img src={item.photoUrl} alt={item.alt} width="520" height="390" loading={index < 3 ? 'eager' : 'lazy'} fetchpriority={index === 2 ? 'high' : undefined} decoding={index < 3 ? 'sync' : 'async'} />
+          <span class="polaroid-wash" aria-hidden="true"></span>
+        </div>
+      </figure>
+    ))}
+  </div>
+
+  <div class="wrap hero-center">
+    <div class="hero-copy" data-parallax-layer data-depth="0.25">
+      <div class="hero-corner-left">
+        <span class="hero-lead">{hero.lead}</span>
+        <h1 id="hero-title" aria-label={`${hero.lead} ${hero.title}.`}>
+          <span class="hero-title-line" aria-hidden="true"><em>{titleLetters.map((char, i) => <span class="letter" style={`--i:${i}`}>{char}</span>)}</em></span>
+        </h1>
+      </div>
+
+      <div class="hero-corner-right">
+        <a class="hero-pill" href="#opening" data-scroll-link>{hero.pill}</a>
+        <p class="hero-desc">{hero.description}</p>
+        <p class="hero-fs-hint" data-fullscreen-hint>
+          <kbd>F</kbd>
+          <span data-fullscreen-hint-text>Layar penuh</span>
+        </p>
+      </div>
     </div>
   </div>
+
+  <div class="hero-scroll-cue" aria-hidden="true">
+    <span>SCROLL</span>
+    <i class="intro-arrow" data-intro-arrow>↓</i>
+  </div>
+
+  <button class="photo-secret" type="button" data-secret-photo aria-label="Arahkan kursor untuk melihat catatan tersembunyi" aria-expanded="false">+</button>
+  <p class="secret-note" id="photoSecretNote" hidden>{hero.secretNote}</p>
 </section>

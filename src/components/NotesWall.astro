@@ -1,0 +1,13 @@
+---
+import type { JokeItem } from '../lib/types';
+interface Props { jokes: JokeItem[]; }
+const { jokes } = Astro.props;
+---
+<section class="section notes-wall section--ink" id="catatan" aria-labelledby="catatan-heading">
+  <div class="wrap">
+    <h2 class="sr-only" id="catatan-heading">Hal kecil yang cuma kita paham.</h2>
+    <div class="notes-grid">{jokes.map((joke, index) => <article class="note-slip" data-note-slip style={`--note-index:${index};--note-tilt:${index % 2 ? 0.8 : -0.8}deg`}>
+      <p>{joke.quote}</p>
+    </article>)}</div>
+  </div>
+</section>

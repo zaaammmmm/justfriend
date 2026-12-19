@@ -1,8 +1,19 @@
-<section class="closing editorial-panel editorial-panel--dark" data-editorial-panel data-panel-pin id="penutup">
-  <div class="closing-photo" aria-hidden="true"></div>
+---
+import type { ClosingSection } from '../lib/types';
+interface Props { closing: ClosingSection; }
+const { closing } = Astro.props;
+---
+<section class="closing section--ink" id="penutup">
+  <div class="closing-photo" aria-hidden="true">
+    <img class="closing-photo-img" src={closing.photoUrl} alt="" width="1600" height="1060" loading="lazy" decoding="async" />
+  </div>
   <div class="wrap closing-content">
-    <h2>Jarak boleh<br />bertambah.<br /><em>Cerita jangan.</em></h2>
-    <p>Kalau suatu hari kita lupa detailnya, semoga halaman kecil ini cukup untuk mengingatkan bahwa kita pernah ada di sini, bersama-sama. Dan bila nanti ada sesi berikutnya, semoga kita masih tahu cara menjemputnya dengan lembut.</p>
-    <div class="closing-sign">— untuk kita, selalu.</div>
+    <h2>{closing.headingLine1}<br />{closing.headingLine2}</h2>
+    <p>{closing.body}</p>
+    <div class="closing-sign">{closing.signature}</div>
+    <div class="closing-actions">
+      <a class="closing-cta" href="#hero" data-scroll-link>{closing.primaryCta}</a>
+      <a class="closing-cta closing-cta--ghost" href="#acak-kenangan" data-scroll-link>{closing.secondaryCta}</a>
+    </div>
   </div>
 </section>

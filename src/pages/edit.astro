@@ -1,0 +1,408 @@
+---
+import BaseLayout from '../components/BaseLayout.astro';
+import { isAuthenticated } from '../lib/auth';
+import { loadSiteData } from '../lib/content';
+import '../styles/editor.css';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const authed = isAuthenticated(Astro.cookies);
+const data = authed ? await loadSiteData({ includeHidden: true }) : null;
+const isSupabaseLive = data?.source === 'supabase';
+---
+<BaseLayout title="Edit Arsip — Just Friend" disableMotion={true} preloadImage="">
+  {!authed ? (
+    <main class="edit-gate">
+      <div class="edit-gate__card">
+        <p class="edit-gate__kicker">Just Friend · Studio Arsip</p>
+        <h1>Masuk Mode Edit</h1>
+        <p class="edit-gate__sub">Masukkan password ruang pertemanan untuk menambah atau mengubah foto dan cerita.</p>
+        <form id="editLoginForm">
+          <div class="edit-form-row">
+            <label for="editPassword">Password</label>
+            <input class="edit-input" id="editPassword" name="password" type="password" autocomplete="current-password" required autofocus />
+          </div>
+          <button class="edit-btn edit-btn--primary" type="submit" style="width:100%">Masuk</button>
+          <p class="edit-error" id="editLoginError" role="alert"></p>
+        </form>
+      </div>
+    </main>
+  ) : data && (
+    <div class="edit-mode">
+      <header class="edit-topbar">
+        <div class="wrap edit-topbar__inner">
+          <nav class="edit-topbar__nav" aria-label="Lompat ke bagian">
+            <a href="#edit-hero">Awal</a>
+            <a href="#edit-opening">Pembuka</a>
+            <a href="#edit-members">Anggota ({data.members.length})</a>
+            <a href="#edit-visual">Visual</a>
+            <a href="#edit-moments">Momen ({data.moments.length})</a>
+            <a href="#edit-middle">Tengah</a>
+            <a href="#edit-jokes">Catatan ({data.jokes.length})</a>
+            <a href="#edit-videos">Video ({data.videos.length})</a>
+            <a href="#edit-late">Akhir</a>
+            <a href="#edit-gallery">Galeri ({data.gallery.length})</a>
+            <a href="#edit-scroll-word">Bersama</a>
+            <a href="#edit-closing">Penutup</a>
+          </nav>
+          <div class="edit-topbar__actions">
+            <a class="edit-btn" href="/" target="_blank" rel="noopener">Lihat Web</a>
+            <button class="edit-btn edit-btn--danger" id="editLogoutBtn" type="button">Keluar</button>
+          </div>
+        </div>
+      </header>
+
+      {isSupabaseLive ? (
+        <div class="edit-banner edit-banner--ok">
+          <div class="wrap">Terhubung ke Supabase. Semua foto yang diunggah otomatis dikonversi ke WebP hemat ruang sebelum disimpan.</div>
+        </div>
+      ) : (
+        <div class="edit-banner">
+          <div class="wrap">
+            <strong>Mode pratinjau lokal:</strong> {data.supabaseError ?? 'Supabase belum tersetup.'} Jalankan file SQL di <code>supabase/migrations/</code> dan isi env <code>SUPABASE_URL</code> + <code>SUPABASE_SECRET_KEY</code> agar tombol simpan aktif.
+          </div>
+        </div>
+      )}
+
+      <main>
+        {/* 1. HERO */}
+        <section class="hero" id="edit-hero">
+          <div class="hero-photo" style={`background-image:url('${data.sections.hero.photoUrl.replace(/'/g, '%27')}')`} aria-hidden="true"></div>
+          <div class="hero-shade" aria-hidden="true"></div>
+          <div class="wrap" style="position:relative;z-index:5;width:100%">
+            <div class="edit-section-bar">
+              <div class="edit-section-bar__info">
+                <span class="edit-section-bar__tag">1 · Awal (Hero)</span>
+                <span class="edit-section-bar__hint">Judul, deskripsi, catatan rahasia, dan foto latar utama.</span>
+              </div>
+              <button class="edit-btn edit-btn--primary" type="button" data-edit-section="hero" disabled={!isSupabaseLive}>Edit Bagian Ini</button>
+            </div>
+            <div class="hero-copy">
+              <div class="hero-corner-left">
+                <span class="hero-lead">{data.sections.hero.lead}</span>
+                <h1><span class="hero-title-line"><em>{data.sections.hero.title}</em></span></h1>
+              </div>
+              <div class="hero-corner-right">
+                <span class="hero-pill">{data.sections.hero.pill}</span>
+                <p class="hero-desc">{data.sections.hero.description}</p>
+                <p style="font-size:12px;opacity:.7;margin-top:8px">Catatan (+): {data.sections.hero.secretNote}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. OPENING */}
+        <section class="scroll-chapter scroll-chapter--opening" id="edit-opening">
+          <div class="wrap">
+            <div class="edit-section-bar">
+              <div class="edit-section-bar__info">
+                <span class="edit-section-bar__tag">2 · Pembuka</span>
+                <span class="edit-section-bar__hint">3 baris kalimat pembuka setelah Hero.</span>
+              </div>
+              <button class="edit-btn edit-btn--primary" type="button" data-edit-section="opening" disabled={!isSupabaseLive}>Edit Teks</button>
+            </div>
+            <div class="scroll-chapter__lines">
+              <span>{data.sections.opening.line1}</span>
+              <span>{data.sections.opening.line2}</span>
+              <span>{data.sections.opening.line3}</span>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. ANGGOTA */}
+        <section class="section section--ink" id="edit-members">
+          <div class="wrap">
+            <div class="edit-section-bar">
+              <div class="edit-section-bar__info">
+                <span class="edit-section-bar__tag">3 · Anggota</span>
+                <span class="edit-section-bar__hint">Daftar teman (foto otomatis WebP 400px).</span>
+              </div>
+              <button class="edit-btn edit-btn--primary" type="button" data-add-table="members" disabled={!isSupabaseLive}>+ Tambah Anggota</button>
+            </div>
+            {data.members.length === 0 ? (
+              <div class="edit-empty">Belum ada anggota. Klik "+ Tambah Anggota" untuk mulai.</div>
+            ) : (
+              <div class="members-grid">
+                {data.members.map((member) => (
+                  <article class:list={['member', { 'is-hidden': member.hidden }]} style={member.hidden ? 'opacity:.5' : undefined}>
+                    <div class="member-copy">
+                      <h3 class="member-name">{member.name}</h3>
+                      <p class="member-role">{member.fact}</p>
+                      <p class="member-quote">“{member.quote}”</p>
+                      <div class="edit-item-actions">
+                        {member.hidden && <span class="edit-badge edit-badge--hidden">Tersembunyi</span>}
+                        <button class="edit-btn edit-btn--sm" type="button" data-edit-item data-table="members" data-id={member.id} disabled={!isSupabaseLive}>Edit</button>
+                        <button class="edit-btn edit-btn--sm" type="button" data-toggle-hidden data-table="members" data-id={member.id} data-next-hidden={String(!member.hidden)} disabled={!isSupabaseLive}>
+                          {member.hidden ? 'Tampilkan' : 'Sembunyikan'}
+                        </button>
+                        <button class="edit-btn edit-btn--sm edit-btn--danger" type="button" data-delete-item data-table="members" data-id={member.id} data-label={member.name} disabled={!isSupabaseLive}>Hapus</button>
+                      </div>
+                    </div>
+                    <img class="member-photo" src={member.photoUrl} alt={member.alt} width="180" height="220" loading="lazy" />
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 4. VISUAL */}
+        <section class="section section--graphite" id="edit-visual">
+          <div class="wrap">
+            <div class="edit-section-bar">
+              <div class="edit-section-bar__info">
+                <span class="edit-section-bar__tag">4 · Visual</span>
+                <span class="edit-section-bar__hint">Foto besar arsip visual di antara Anggota dan Perjalanan.</span>
+              </div>
+              <button class="edit-btn edit-btn--primary" type="button" data-edit-section="visual" disabled={!isSupabaseLive}>Ganti Foto & Alt</button>
+            </div>
+            <img src={data.sections.visual.photoUrl} alt={data.sections.visual.alt} style="width:100%;max-height:420px;object-fit:cover;border-radius:18px" loading="lazy" />
+          </div>
+        </section>
+
+        {/* 5. MOMEN (TIMELINE + STACK + ACAK) */}
+        <section class="section section--graphite" id="edit-moments">
+          <div class="wrap">
+            <div class="edit-section-bar">
+              <div class="edit-section-bar__info">
+                <span class="edit-section-bar__tag">5 · Perjalanan, Momen & Acak Kenangan</span>
+                <span class="edit-section-bar__hint">Satu koleksi momen dipakai untuk Timeline, Stack Cards, dan Acak Kenangan.</span>
+              </div>
+              <button class="edit-btn edit-btn--primary" type="button" data-add-table="moments" disabled={!isSupabaseLive}>+ Tambah Momen</button>
+            </div>
+            {data.moments.length === 0 ? (
+              <div class="edit-empty">Belum ada momen. Klik "+ Tambah Momen" untuk mulai.</div>
+            ) : (
+              <div class="moments-grid-edit">
+                {data.moments.map((moment) => (
+                  <article class:list={['edit-card', { 'is-hidden': moment.hidden }]}>
+                    <img class="edit-card__media" src={moment.photoUrl} alt={moment.alt} loading="lazy" />
+                    <div class="edit-card__body">
+                      <div class="edit-badges">
+                        <span class="edit-badge">{moment.dateLabel}</span>
+                        {moment.showInTimeline && <span class="edit-badge">Timeline</span>}
+                        {moment.featured && <span class="edit-badge">Momen Stack</span>}
+                        {moment.hidden && <span class="edit-badge edit-badge--hidden">Tersembunyi</span>}
+                      </div>
+                      <h3>{moment.title}</h3>
+                      <p>{moment.story}</p>
+                      <div class="edit-item-actions">
+                        <button class="edit-btn edit-btn--sm" type="button" data-edit-item data-table="moments" data-id={moment.id} disabled={!isSupabaseLive}>Edit</button>
+                        <button class="edit-btn edit-btn--sm" type="button" data-toggle-hidden data-table="moments" data-id={moment.id} data-next-hidden={String(!moment.hidden)} disabled={!isSupabaseLive}>
+                          {moment.hidden ? 'Tampilkan' : 'Sembunyikan'}
+                        </button>
+                        <button class="edit-btn edit-btn--sm edit-btn--danger" type="button" data-delete-item data-table="moments" data-id={moment.id} data-label={moment.title} disabled={!isSupabaseLive}>Hapus</button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 6. MIDDLE */}
+        <section class="scroll-chapter scroll-chapter--middle" id="edit-middle">
+          <div class="wrap">
+            <div class="edit-section-bar">
+              <div class="edit-section-bar__info">
+                <span class="edit-section-bar__tag">6 · Jeda Tengah</span>
+                <span class="edit-section-bar__hint">Kalimat dua sisi sebelum dinding catatan.</span>
+              </div>
+              <button class="edit-btn edit-btn--primary" type="button" data-edit-section="middle" disabled={!isSupabaseLive}>Edit Teks</button>
+            </div>
+            <div class="scroll-chapter__duo">
+              <span>{data.sections.middle.leftText}</span>
+              <span>{data.sections.middle.rightText}</span>
+            </div>
+          </div>
+        </section>
+
+        {/* 7. CATATAN & MARQUEE */}
+        <section class="section notes-wall section--ink" id="edit-jokes">
+          <div class="wrap">
+            <div class="edit-section-bar">
+              <div class="edit-section-bar__info">
+                <span class="edit-section-bar__tag">7 · Catatan & Marquee</span>
+                <span class="edit-section-bar__hint">Inside jokes yang tampil di dinding catatan dan teks berjalan.</span>
+              </div>
+              <button class="edit-btn edit-btn--primary" type="button" data-add-table="jokes" disabled={!isSupabaseLive}>+ Tambah Catatan</button>
+            </div>
+            {data.jokes.length === 0 ? (
+              <div class="edit-empty">Belum ada catatan. Klik "+ Tambah Catatan".</div>
+            ) : (
+              <div class="notes-grid">
+                {data.jokes.map((joke) => (
+                  <article class="note-slip" style={joke.hidden ? 'opacity:.5' : undefined}>
+                    <p>{joke.quote}</p>
+                    <div class="edit-item-actions">
+                      {joke.hidden && <span class="edit-badge edit-badge--hidden">Tersembunyi</span>}
+                      <button class="edit-btn edit-btn--sm" type="button" data-edit-item data-table="jokes" data-id={joke.id} disabled={!isSupabaseLive}>Edit</button>
+                      <button class="edit-btn edit-btn--sm" type="button" data-toggle-hidden data-table="jokes" data-id={joke.id} data-next-hidden={String(!joke.hidden)} disabled={!isSupabaseLive}>
+                        {joke.hidden ? 'Tampilkan' : 'Sembunyikan'}
+                      </button>
+                      <button class="edit-btn edit-btn--sm edit-btn--danger" type="button" data-delete-item data-table="jokes" data-id={joke.id} data-label={joke.quote} disabled={!isSupabaseLive}>Hapus</button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 8. VIDEO */}
+        <section class="section section--ink" id="edit-videos">
+          <div class="wrap">
+            <div class="edit-section-bar">
+              <div class="edit-section-bar__info">
+                <span class="edit-section-bar__tag">8 · Video</span>
+                <span class="edit-section-bar__hint">Video memakai link URL eksternal (MP4/WebM) agar storage Supabase hemat; poster otomatis WebP.</span>
+              </div>
+              <button class="edit-btn edit-btn--primary" type="button" data-add-table="videos" disabled={!isSupabaseLive}>+ Tambah Video</button>
+            </div>
+            {data.videos.length === 0 ? (
+              <div class="edit-empty">Belum ada video. Klik "+ Tambah Video".</div>
+            ) : (
+              <div class="moments-grid-edit">
+                {data.videos.map((video) => (
+                  <article class:list={['edit-card', { 'is-hidden': video.hidden }]}>
+                    <img class="edit-card__media" src={video.posterUrl} alt={`Poster ${video.title}`} loading="lazy" />
+                    <div class="edit-card__body">
+                      <div class="edit-badges">
+                        <span class="edit-badge">{video.kind}</span>
+                        {video.hidden && <span class="edit-badge edit-badge--hidden">Tersembunyi</span>}
+                      </div>
+                      <h3>{video.title}</h3>
+                      <p style="word-break:break-all">{video.mp4Url}</p>
+                      <div class="edit-item-actions">
+                        <button class="edit-btn edit-btn--sm" type="button" data-edit-item data-table="videos" data-id={video.id} disabled={!isSupabaseLive}>Edit</button>
+                        <button class="edit-btn edit-btn--sm" type="button" data-toggle-hidden data-table="videos" data-id={video.id} data-next-hidden={String(!video.hidden)} disabled={!isSupabaseLive}>
+                          {video.hidden ? 'Tampilkan' : 'Sembunyikan'}
+                        </button>
+                        <button class="edit-btn edit-btn--sm edit-btn--danger" type="button" data-delete-item data-table="videos" data-id={video.id} data-label={video.title} disabled={!isSupabaseLive}>Hapus</button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 9. LATE */}
+        <section class="scroll-chapter scroll-chapter--late" id="edit-late">
+          <div class="wrap">
+            <div class="edit-section-bar">
+              <div class="edit-section-bar__info">
+                <span class="edit-section-bar__tag">9 · Jeda Akhir</span>
+                <span class="edit-section-bar__hint">Kalimat transisi sebelum Galeri.</span>
+              </div>
+              <button class="edit-btn edit-btn--primary" type="button" data-edit-section="late" disabled={!isSupabaseLive}>Edit Teks</button>
+            </div>
+            <div class="scroll-chapter__late-title">
+              <span>{data.sections.late.line1}</span>
+              <span class="scroll-chapter__outline">{data.sections.late.line2}</span>
+            </div>
+          </div>
+        </section>
+
+        {/* 10. GALERI */}
+        <section class="section section--ink" id="edit-gallery">
+          <div class="wrap">
+            <div class="edit-section-bar">
+              <div class="edit-section-bar__info">
+                <span class="edit-section-bar__tag">10 · Galeri & Polaroid Hero</span>
+                <span class="edit-section-bar__hint">5 foto pertama juga tampil sebagai polaroid di Hero.</span>
+              </div>
+              <button class="edit-btn edit-btn--primary" type="button" data-add-table="gallery" disabled={!isSupabaseLive}>+ Tambah Foto Galeri</button>
+            </div>
+            {data.gallery.length === 0 ? (
+              <div class="edit-empty">Belum ada foto galeri. Klik "+ Tambah Foto Galeri".</div>
+            ) : (
+              <div class="gallery-grid-edit">
+                {data.gallery.map((item) => (
+                  <article class:list={['edit-card', { 'is-hidden': item.hidden }]}>
+                    <img class="edit-card__media" src={item.photoUrl} alt={item.alt} loading="lazy" />
+                    <div class="edit-card__body">
+                      <div class="edit-badges">
+                        <span class="edit-badge">#{item.sortOrder}</span>
+                        {item.hidden && <span class="edit-badge edit-badge--hidden">Tersembunyi</span>}
+                      </div>
+                      <p>{item.caption}</p>
+                      <div class="edit-item-actions">
+                        <button class="edit-btn edit-btn--sm" type="button" data-edit-item data-table="gallery" data-id={item.id} disabled={!isSupabaseLive}>Edit</button>
+                        <button class="edit-btn edit-btn--sm" type="button" data-toggle-hidden data-table="gallery" data-id={item.id} data-next-hidden={String(!item.hidden)} disabled={!isSupabaseLive}>
+                          {item.hidden ? 'Tampilkan' : 'Sembunyikan'}
+                        </button>
+                        <button class="edit-btn edit-btn--sm edit-btn--danger" type="button" data-delete-item data-table="gallery" data-id={item.id} data-label={item.caption} disabled={!isSupabaseLive}>Hapus</button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 11. BERSAMA */}
+        <section class="scroll-word-section" id="edit-scroll-word">
+          <div class="wrap">
+            <div class="edit-section-bar">
+              <div class="edit-section-bar__info">
+                <span class="edit-section-bar__tag">11 · Bersama</span>
+                <span class="edit-section-bar__hint">Teks transisi portal menuju penutup.</span>
+              </div>
+              <button class="edit-btn edit-btn--primary" type="button" data-edit-section="scroll_word" disabled={!isSupabaseLive}>Edit Teks</button>
+            </div>
+            <div class="scroll-word-inner">
+              <p class="scroll-word-kicker">{data.sections.scroll_word.kicker}</p>
+              <h2 class="scroll-word-title">{data.sections.scroll_word.title}</h2>
+              <p class="scroll-word-caption">{data.sections.scroll_word.caption}</p>
+            </div>
+          </div>
+        </section>
+
+        {/* 12. CLOSING */}
+        <section class="closing section--ink" id="edit-closing">
+          <div class="closing-photo" aria-hidden="true">
+            <img class="closing-photo-img" src={data.sections.closing.photoUrl} alt="" loading="lazy" />
+          </div>
+          <div class="wrap" style="position:relative;z-index:5">
+            <div class="edit-section-bar">
+              <div class="edit-section-bar__info">
+                <span class="edit-section-bar__tag">12 · Penutup (Closing)</span>
+                <span class="edit-section-bar__hint">Judul, paragraf penutup, tanda tangan, dan foto latar.</span>
+              </div>
+              <button class="edit-btn edit-btn--primary" type="button" data-edit-section="closing" disabled={!isSupabaseLive}>Edit Bagian Ini</button>
+            </div>
+            <div class="closing-content">
+              <h2>{data.sections.closing.headingLine1}<br />{data.sections.closing.headingLine2}</h2>
+              <p>{data.sections.closing.body}</p>
+              <div class="closing-sign">{data.sections.closing.signature}</div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <dialog class="edit-dialog" id="crudDialog" aria-labelledby="crudDialogTitle">
+        <div class="edit-dialog__head">
+          <h2 id="crudDialogTitle">Edit</h2>
+          <button class="edit-btn edit-btn--sm" type="button" data-close-dialog aria-label="Tutup">×</button>
+        </div>
+        <form id="crudDialogForm">
+          <div class="edit-dialog__body">
+            <div id="crudDialogFields"></div>
+            <p class="edit-error" id="crudDialogError" role="alert"></p>
+          </div>
+          <div class="edit-dialog__foot">
+            <button class="edit-btn" type="button" data-close-dialog>Batal</button>
+            <button class="edit-btn edit-btn--primary" id="crudDialogSave" type="submit">Simpan</button>
+          </div>
+        </form>
+      </dialog>
+
+      <script id="editorData" type="application/json" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+    </div>
+  )}
+  <script>import '../scripts/editor.ts';</script>
+</BaseLayout>
